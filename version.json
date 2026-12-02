@@ -1,0 +1,6 @@
+{
+  "version": "1.4.0",
+  "build": "20261201-20",
+  "forceUpdate": true,
+  "changelog": "Phiên bản 1.4.0: Bổ sung chức năng Xóa Học Sinh Khỏi Lớp trong mục Quản trị hệ thống, đồng bộ truyền authToken cho toàn bộ tác vụ quản trị, tự động dọn cache và đồng bộ công thức QR/ảnh mẫu AI sau khi xóa."
+}
