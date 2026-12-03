@@ -5,7 +5,7 @@
 const KhoaHocTTS = (function () {
   // ================= CẤU HÌNH KẾT NỐI GAS =================
   const CONFIG = {
-    gasWebAppUrl: 'https://script.google.com/macros/s/AKfycbzT6CjFGZKhvPzhYPjluP5clgIFUcLmofEYq2ZuTLJPGes8bZClB73Z9ajk2h2-AaqX/exec',
+    gasWebAppUrl:'https://script.google.com/macros/s/AKfycbzT6CjFGZKhvPzhYPjluP5clgIFUcLmofEYq2ZuTLJPGes8bZClB73Z9ajk2h2-AaqX/exec',
     voice: 'vi-VN-Neural2-A', // Giọng nữ chuẩn truyền cảm, ấm áp và rõ ràng
     speakingRate: 0.98,       // Tốc độ đọc tự nhiên, rõ chữ (0.95 - 1.0)
     pitch: '+0.8st',          // Cao độ nhẹ nhàng, nữ tính và truyền cảm
