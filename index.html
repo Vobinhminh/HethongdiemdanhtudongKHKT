@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport"content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="manifest"href="manifest.json?v=1.4.1">
+  <link rel="manifest"href="manifest.json?v=1.4.2">
   <link rel="icon"type="image/png"sizes="192x192"href="icon-192.png">
   <link rel="apple-touch-icon"href="icon-192.png">
   <meta name="theme-color"content="#1e3d59">
@@ -15,7 +15,7 @@
   <meta http-equiv="Expires" content="0"/>
   <title>Cổng Điểm Danh & Trạm AI Trung Học Phổ Thông</title>
   <script>
-      const APP_VERSION = "1.4.1"; // Cập nhật đồng bộ với version.json
+      const APP_VERSION = "1.4.2"; // Cập nhật đồng bộ với version.json
 
       async function checkAppUpdate() {
         try {
@@ -1056,7 +1056,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">1. Chọn Thứ trong tuần</label>
-                <select id="cfgQuickDay"onchange="onQuickConfigSelectorChange()"
+                <select id="cfgQuickDay"onchange="this.dataset.userTouched='1';onQuickConfigSelectorChange()"
                         class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-navy-900 focus:ring-2 focus:ring-navy-800">
                   <option value="T2">Thứ 2</option>
                   <option value="T3">Thứ 3</option>
@@ -1080,14 +1080,14 @@
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Mở cổng DD/MM/YYYY - HH:MM:SS</label>
                 <input type="text"id="cfgQuickStart"oninput="applyQuickInputsToDraft()"onblur="normalizeQuickFieldOnBlur('Start')"
-                       placeholder="VD: 16/11/2026 - 06:30:00"
+                       placeholder="VD: 03/12/2026 - 06:30:00"
                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-mono font-bold text-slate-800"/>
               </div>
 
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Đóng cổng DD/MM/YYYY - HH:MM:SS</label>
                 <input type="text"id="cfgQuickEnd"oninput="applyQuickInputsToDraft()"onblur="normalizeQuickFieldOnBlur('End')"
-                       placeholder="VD: 16/11/2026 - 08:30:00"
+                       placeholder="VD: 03/12/2026 - 08:30:00"
                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-mono font-bold text-slate-800"/>
               </div>
             </div>
@@ -1486,6 +1486,15 @@
       return`${dd}/${mm}/${yyyy}`;
     }
 
+    function getTodayDateStrVN() {
+      return formatDateVN(new Date());
+    }
+
+    function getTodayWeekdayKeyVN(dateObj = new Date()) {
+      const dayKeys = ["CN","T2","T3","T4","T5","T6","T7"];
+      return dayKeys[dateObj.getDay()];
+    }
+
     function formatTimeVN(dateObj = new Date()) {
       const hh = String(dateObj.getHours()).padStart(2,"0");
       const min = String(dateObj.getMinutes()).padStart(2,"0");
@@ -1507,39 +1516,49 @@
       return formatDateVN(target);
     }
 
+    function replaceStaleDatesWithToday(text, targetDateStr = getTodayDateStrVN()) {
+      return String(text || "").replace(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/g, targetDateStr);
+    }
+
     function isOffScheduleValue(val) {
       const v = String(val ||"").trim().toUpperCase();
       return v ==="NGHỈ"|| v ==="NGHI"|| v ==="NONE"|| v ==="KHÓA"|| v ==="KHOA";
     }
 
-    function normalizeToDateTimeVN(rawVal, dayKey ="T2", fallbackTime ="06:30:00") {
+    function normalizeToDateTimeVN(rawVal, dayKey ="T2", fallbackTime ="06:30:00", options = {}) {
+      const useTodayDate = Boolean(options && options.useTodayDate);
+      const keepManualDate = Boolean(options && options.keepManualDate);
+      const targetDate = useTodayDate ? getTodayDateStrVN() : getDateForWeekdayInCurrentWeek(dayKey);
       const trimmed = String(rawVal ||"").trim();
       if (!trimmed || isOffScheduleValue(trimmed)) {
-        return isOffScheduleValue(trimmed) ?"NGHỈ":`${getDateForWeekdayInCurrentWeek(dayKey)} - ${fallbackTime}`;
+        return isOffScheduleValue(trimmed) ?"NGHỈ":`${targetDate} - ${fallbackTime}`;
       }
 
       // Khớp định dạng đầy đủ DD/MM/YYYY - HH:MM:SS hoặc DD/MM/YYYY - HH:MM
       const fullMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
       if (fullMatch) {
-        const dd = fullMatch[1].padStart(2,"0");
-        const mm = fullMatch[2].padStart(2,"0");
-        const yyyy = fullMatch[3];
         const hh = fullMatch[4].padStart(2,"0");
         const min = fullMatch[5].padStart(2,"0");
         const ss = (fullMatch[6] ||"00").padStart(2,"0");
-        return`${dd}/${mm}/${yyyy} - ${hh}:${min}:${ss}`;
+        if (keepManualDate) {
+          const dd = fullMatch[1].padStart(2,"0");
+          const mm = fullMatch[2].padStart(2,"0");
+          const yyyy = fullMatch[3];
+          return`${dd}/${mm}/${yyyy} - ${hh}:${min}:${ss}`;
+        }
+        return`${targetDate} - ${hh}:${min}:${ss}`;
       }
 
-      // Khớp định dạng chỉ có giờ HH:MM:SS hoặc HH:MM ->tự động ghép DD/MM/YYYY - HH:MM:SS
+      // Khớp định dạng chỉ có giờ HH:MM:SS hoặc HH:MM -> tự động ghép ngày hiện tại DD/MM/YYYY - HH:MM:SS
       const timeOnlyMatch = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
       if (timeOnlyMatch) {
         const hh = timeOnlyMatch[1].padStart(2,"0");
         const min = timeOnlyMatch[2].padStart(2,"0");
         const ss = (timeOnlyMatch[3] ||"00").padStart(2,"0");
-        return`${getDateForWeekdayInCurrentWeek(dayKey)} - ${hh}:${min}:${ss}`;
+        return`${targetDate} - ${hh}:${min}:${ss}`;
       }
 
-      return`${getDateForWeekdayInCurrentWeek(dayKey)} - ${fallbackTime}`;
+      return`${targetDate} - ${fallbackTime}`;
     }
 
     function extractTimePartFromDateTimeVN(val, fallbackTime ="06:30:00") {
@@ -1559,8 +1578,19 @@
       return h * 3600 + min * 60 + sec;
     }
 
+    function updateConfigPlaceholders() {
+      const todayStr = getTodayDateStrVN();
+      const startEl = document.getElementById("cfgQuickStart");
+      const endEl = document.getElementById("cfgQuickEnd");
+      if (startEl) startEl.placeholder = `VD: ${todayStr} - 06:30:00`;
+      if (endEl) endEl.placeholder = `VD: ${todayStr} - 08:30:00`;
+    }
+
+    let lastTrackedSystemDateStr = getTodayDateStrVN();
     function updateLiveSystemClocks() {
-      const nowStr = formatDateTimeVN(new Date());
+      const now = new Date();
+      const todayStr = formatDateVN(now);
+      const nowStr = `${todayStr} - ${formatTimeVN(now)}`;
       const headerBadge = document.getElementById("headerDateBadge");
       if (headerBadge) {
         headerBadge.textContent = nowStr;
@@ -1569,8 +1599,32 @@
       if (cfgClock) {
         cfgClock.textContent = nowStr;
       }
+      const dateRolledOver = todayStr !== lastTrackedSystemDateStr;
+      if (dateRolledOver) {
+        lastTrackedSystemDateStr = todayStr;
+        if (APP_STATE.initData) {
+          APP_STATE.initData.dateStr = todayStr;
+        }
+        setDefaultDates();
+        updateConfigPlaceholders();
+        if (APP_STATE.adminConfigDraft) {
+          CONFIG_DAYS.forEach(d => {
+            const row = APP_STATE.adminConfigDraft[d.k];
+            if (!row) return;
+            row.Sang_Start = normalizeToDateTimeVN(row.Sang_Start, d.k, "06:30:00");
+            row.Sang = normalizeToDateTimeVN(row.Sang, d.k, "08:30:00");
+            row.Chieu_Start = normalizeToDateTimeVN(row.Chieu_Start, d.k, "13:00:00");
+            row.Chieu = normalizeToDateTimeVN(row.Chieu, d.k, "17:30:00");
+          });
+          onQuickConfigSelectorChange();
+          renderConfigScheduleTable();
+        }
+      }
       if (APP_STATE.initData) {
-        refreshHeaderGateUI({ updateReason: false });
+        refreshHeaderGateUI({ updateReason: dateRolledOver });
+        if (dateRolledOver) {
+          refreshAttendanceTimeGateUI();
+        }
       }
     }
 
@@ -1583,6 +1637,7 @@
       });
       initGasUrlFromEnvironment();
       setDefaultDates();
+      updateConfigPlaceholders();
       syncChatPortalContext(false);
       updateLiveSystemClocks();
       setInterval(updateLiveSystemClocks, 1000);
@@ -1752,6 +1807,11 @@
 
     function applyInitialAppDataToUI(data) {
       if (!data) return;
+      const todayStr = getTodayDateStrVN();
+      data.dateStr = todayStr;
+      if (data.message) {
+        data.message = replaceStaleDatesWithToday(data.message, todayStr);
+      }
       APP_STATE.initData = data;
 
       updateLiveSystemClocks();
@@ -2019,8 +2079,8 @@
           };
         }
 
-        const startFormatted = normalizeToDateTimeVN(rawStart, dayKey, defaultStartTime);
-        const endFormatted = normalizeToDateTimeVN(rawEnd, dayKey, defaultEndTime);
+        const startFormatted = normalizeToDateTimeVN(rawStart, dayKey, defaultStartTime, { useTodayDate: true });
+        const endFormatted = normalizeToDateTimeVN(rawEnd, dayKey, defaultEndTime, { useTodayDate: true });
         const startTimeOnly = extractTimePartFromDateTimeVN(startFormatted, defaultStartTime);
         const endTimeOnly = extractTimePartFromDateTimeVN(endFormatted, defaultEndTime);
         const startSec = parseTimeToSeconds(startFormatted);
@@ -2048,11 +2108,12 @@
       }
 
       if (init.isAllowed === false) {
+        const sanitizedMsg = replaceStaleDatesWithToday(init.message || "Ngoài khung giờ điểm danh quy định của nhà trường.", formatDateVN(now));
         return {
           allowed: false,
           windowText:"Khóa theo lịch",
           timeWindowText:"",
-          reason: normalizeSchoolLabels(init.message ||"Ngoài khung giờ điểm danh quy định của nhà trường.")
+          reason: normalizeSchoolLabels(sanitizedMsg)
         };
       }
 
@@ -2512,7 +2573,7 @@
           const init = APP_STATE.initData || {};
           const curSess = (document.getElementById("monitorSessionSelect") && document.getElementById("monitorSessionSelect").value) || init.session || "Sáng";
           const altSess = curSess === "Sáng" ? "Chiều" : "Sáng";
-          const dateStr = init.dateStr || formatDateVN(new Date());
+          const dateStr = getTodayDateStrVN();
           callGasApi("getAdminStatsWeb", altSess, dateStr).then(stats => {
             if (stats) {
               APP_STATE.monitorStatsCache[`${dateStr}_${altSess}`] = stats;
@@ -2763,7 +2824,7 @@
       const className = document.getElementById("attClassSelect").value;
       const session = document.getElementById("attSessionSelect").value;
       const subject = document.getElementById("attSubjectSelect").value;
-      const dateStr = (APP_STATE.initData && APP_STATE.initData.dateStr) || formatDateVN(new Date());
+      const dateStr = getTodayDateStrVN();
 
       if (!className) return;
 
@@ -2994,7 +3055,7 @@ function renderAttendanceStudentList() {
       }
       if (!APP_STATE.attendance.statusMap[key]) return;
       const session = document.getElementById("attSessionSelect").value;
-      const dateStr = (APP_STATE.initData && APP_STATE.initData.dateStr) || formatDateVN(new Date());
+      const dateStr = getTodayDateStrVN();
 
       const eventId =`${dateStr}_${session}_${APP_STATE.attendance.className}_${key}`;
       APP_STATE.attendance.statusMap[key] = {
@@ -3053,7 +3114,7 @@ function renderAttendanceStudentList() {
         return;
       }
       const session = document.getElementById("attSessionSelect").value;
-      const dateStr = (APP_STATE.initData && APP_STATE.initData.dateStr) || formatDateVN(new Date());
+      const dateStr = getTodayDateStrVN();
       const { students, statusMap } = APP_STATE.attendance;
 
       students.forEach((st, idx) =>{
@@ -3084,7 +3145,7 @@ function renderAttendanceStudentList() {
       }
       const { students, statusMap, className } = APP_STATE.attendance;
       const session = document.getElementById("attSessionSelect").value;
-      const dateStr = (APP_STATE.initData && APP_STATE.initData.dateStr) || formatDateVN(new Date());
+      const dateStr = getTodayDateStrVN();
 
       students.forEach((st, idx) =>{
         const key = st.maHS ||`${st.name}_${idx}`;
@@ -3514,7 +3575,7 @@ function renderAttendanceStudentList() {
       const st = students[idx];
       const key = String(st.maHS ||`${st.name}_${idx}`);
       const session = document.getElementById("attSessionSelect").value;
-      const dateStr = (APP_STATE.initData && APP_STATE.initData.dateStr) || formatDateVN(new Date());
+      const dateStr = getTodayDateStrVN();
       const eventId =`${dateStr}_${session}_${className}_${key}`;
 
       if (statusMap[key] && statusMap[key].status ==="PRESENT") {
@@ -3628,7 +3689,7 @@ function renderAttendanceStudentList() {
           else if (cur.status ==="KHONG_DT") khongDTNames.push(st.name);
         });
 
-        const dateStr = (APP_STATE.initData && APP_STATE.initData.dateStr) || formatDateVN(new Date());
+        const dateStr = getTodayDateStrVN();
         const activePresentEventIds = new Set();
         APP_STATE.attendance.students.forEach((st, idx) =>{
           const key = st.maHS ||`${st.name}_${idx}`;
@@ -4108,7 +4169,7 @@ function renderAttendanceStudentList() {
         sessionSel.dataset.initialized ="true";
       }
       const session = sessionSel.value;
-      const dateStr = init.dateStr || formatDateVN(new Date());
+      const dateStr = getTodayDateStrVN();
       const cacheKey = `${dateStr}_${session}`;
       const cachedStats = !forceRefresh ? APP_STATE.monitorStatsCache[cacheKey] : null;
       const reqSeq = ++APP_STATE.monitorLoadSeq;
@@ -4147,7 +4208,7 @@ function renderAttendanceStudentList() {
     }
 
     async function handleLockAttendanceDay() {
-      const dateStr = (APP_STATE.initData && APP_STATE.initData.dateStr) || formatDateVN(new Date());
+      const dateStr = getTodayDateStrVN();
       if (!confirm(`Xác nhận khóa sổ báo cáo điểm danh ngày ${dateStr}?`)) return;
       const u = APP_STATE.currentUser || {};
       showLoader("Đang khóa sổ...");
@@ -4655,11 +4716,19 @@ Thuộc lớp: ${cls}?`)) {
         });
 
         APP_STATE.adminConfigDraft = draft;
+        const quickDayEl = document.getElementById("cfgQuickDay");
+        if (quickDayEl && !quickDayEl.dataset.userTouched) {
+          quickDayEl.value = getTodayWeekdayKeyVN();
+        }
         onQuickConfigSelectorChange();
         renderConfigScheduleTable();
       } catch (err) {
         if (!APP_STATE.adminConfigDraft) {
           APP_STATE.adminConfigDraft = buildDefaultConfigDraft();
+          const quickDayEl = document.getElementById("cfgQuickDay");
+          if (quickDayEl && !quickDayEl.dataset.userTouched) {
+            quickDayEl.value = getTodayWeekdayKeyVN();
+          }
           onQuickConfigSelectorChange();
           renderConfigScheduleTable();
         }
@@ -4704,7 +4773,7 @@ Thuộc lớp: ${cls}?`)) {
         ? (which ==="Start"?"06:30:00":"08:30:00")
         : (which ==="Start"?"13:00:00":"17:30:00");
 
-      el.value = normalizeToDateTimeVN(el.value, dayKey, fallback);
+      el.value = normalizeToDateTimeVN(el.value, dayKey, fallback, { keepManualDate: true });
       applyQuickInputsToDraft();
     }
 
@@ -4833,7 +4902,7 @@ Thuộc lớp: ${cls}?`)) {
 
     function normalizeTableCellOnBlur(dayKey, field, fallbackTime, inputEl) {
       if (!APP_STATE.adminConfigDraft || !inputEl) return;
-      const formatted = normalizeToDateTimeVN(inputEl.value, dayKey, fallbackTime);
+      const formatted = normalizeToDateTimeVN(inputEl.value, dayKey, fallbackTime, { keepManualDate: true });
       inputEl.value = formatted;
       APP_STATE.adminConfigDraft[dayKey][field] = formatted;
       if (document.getElementById("cfgQuickDay").value === dayKey) {
