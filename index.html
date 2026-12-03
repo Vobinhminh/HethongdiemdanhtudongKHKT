@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport"content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="manifest"href="manifest.json">
+  <link rel="manifest"href="manifest.json?v=1.4.1">
   <link rel="icon"type="image/png"sizes="192x192"href="icon-192.png">
   <link rel="apple-touch-icon"href="icon-192.png">
   <meta name="theme-color"content="#1e3d59">
@@ -15,7 +15,7 @@
   <meta http-equiv="Expires" content="0"/>
   <title>Cổng Điểm Danh & Trạm AI Trung Học Phổ Thông</title>
   <script>
-      const APP_VERSION = "1.4.0"; // Cập nhật số này mỗi khi sửa file
+      const APP_VERSION = "1.4.1"; // Cập nhật đồng bộ với version.json
 
       async function checkAppUpdate() {
         try {
@@ -24,6 +24,9 @@
           const remote = await res.json();
 
           if (remote.version && String(remote.version) !== APP_VERSION) {
+            const reloadKey = `HTDD_RELOADED_TO_${remote.version}`;
+            if (sessionStorage.getItem(reloadKey)) return;
+            sessionStorage.setItem(reloadKey, "1");
             console.log(`Phát hiện phiên bản mới: ${remote.version} (hiện tại: ${APP_VERSION})`);
             if ('caches' in window) {
               const cacheNames = await caches.keys();
@@ -35,9 +38,13 @@
                 await reg.unregister();
               }
             }
-            const url = new URL(window.location.href);
-            url.searchParams.set('v', remote.version);
-            window.location.replace(url.toString());
+            if (remote.forceUpdate !== false) {
+              const url = new URL(window.location.href);
+              url.searchParams.set('v', remote.version);
+              window.location.replace(url.toString());
+              return;
+            }
+            window.location.reload();
           }
         } catch (err) {
           console.warn("Bỏ qua kiểm tra cập nhật (đang offline hoặc chưa có version.json):", err);
@@ -45,7 +52,6 @@
       }
 
       checkAppUpdate();
-      window.addEventListener("load", checkAppUpdate);
       setInterval(checkAppUpdate, 5 * 60 * 1000);
     </script>
   <!-- Kết nối sớm máy chủ Apps Script & Phông chữ -->
@@ -134,11 +140,15 @@
       -webkit-text-security: disc;
       text-security: disc;
     }
+    @keyframes ttsSpeakPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
     .chat-tts-bubble-btn.is-speaking {
       background-color: #e0e7ff;
       color: #3730a3;
       border-color: #a5b4fc;
-      animation: pulse 1.5s infinite;
+      animation: ttsSpeakPulse 1.5s infinite;
     }
   </style>
 </head>
@@ -1559,6 +1569,9 @@
       if (cfgClock) {
         cfgClock.textContent = nowStr;
       }
+      if (APP_STATE.initData) {
+        refreshHeaderGateUI({ updateReason: false });
+      }
     }
 
     /* ---------------------------------------------------------------------
@@ -1570,10 +1583,14 @@
       });
       initGasUrlFromEnvironment();
       setDefaultDates();
+      syncChatPortalContext(false);
       updateLiveSystemClocks();
       setInterval(updateLiveSystemClocks, 1000);
       loadInitialAppData();
-      setInterval(refreshAttendanceTimeGateUI, 15000);
+      setInterval(() => {
+        refreshHeaderGateUI();
+        refreshAttendanceTimeGateUI();
+      }, 15000);
     });
 
     function initGasUrlFromEnvironment() {
@@ -1690,29 +1707,59 @@
       return execPromise;
     }
 
+    function refreshHeaderGateUI(options = {}) {
+      const data = APP_STATE.initData;
+      if (!data) return null;
+
+      const updateReason = options.updateReason !== false;
+      const gate = evaluateAttendanceTimeGate(data.session || "Sáng");
+      const gateBadge = document.getElementById("headerGateBadge");
+      const gateBanner = document.getElementById("gateAlertBanner");
+      const gateAlertText = document.getElementById("gateAlertText");
+
+      if (gateBadge) {
+        const nextText = gate.allowed
+          ? (gate.timeWindowText ? `● Cổng đang mở • ${gate.timeWindowText}` : "● Cổng đang mở")
+          : "● Ngoài giờ điểm danh";
+        const nextClass = gate.allowed
+          ? "font-semibold tabular-nums bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded"
+          : "font-semibold bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded";
+        if (gateBadge.textContent !== nextText) {
+          gateBadge.textContent = nextText;
+        }
+        if (gateBadge.className !== nextClass) {
+          gateBadge.className = nextClass;
+        }
+      }
+
+      if (gateBanner) {
+        if (gate.allowed) {
+          gateBanner.classList.add("hidden");
+        } else {
+          const wasHidden = gateBanner.classList.contains("hidden");
+          if (gateAlertText && (updateReason || wasHidden)) {
+            const nextReason = normalizeSchoolLabels(gate.reason || data.message || "Cổng điểm danh hiện đang khóa.");
+            if (gateAlertText.textContent !== nextReason) {
+              gateAlertText.textContent = nextReason;
+            }
+          }
+          gateBanner.classList.remove("hidden");
+        }
+      }
+
+      return gate;
+    }
+
     function applyInitialAppDataToUI(data) {
       if (!data) return;
       APP_STATE.initData = data;
 
       updateLiveSystemClocks();
       document.getElementById("headerSessionBadge").textContent = `Ca ${data.session || "Sáng"}`;
-
-      const gate = evaluateAttendanceTimeGate(data.session || "Sáng");
-      const gateBadge = document.getElementById("headerGateBadge");
-      const gateBanner = document.getElementById("gateAlertBanner");
-      if (gate.allowed) {
-        gateBadge.textContent = `● Cổng đang mở • ${gate.windowText}`;
-        gateBadge.className = "font-semibold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded";
-        gateBanner.classList.add("hidden");
-      } else {
-        gateBadge.textContent = "● Ngoài giờ điểm danh";
-        gateBadge.className = "font-semibold bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded";
-        document.getElementById("gateAlertText").textContent = normalizeSchoolLabels(gate.reason || data.message || "Cổng điểm danh hiện đang khóa.");
-        gateBanner.classList.remove("hidden");
-      }
+      refreshHeaderGateUI();
 
       populateClassDropdowns(data.classes || []);
-      selectLoginRole(APP_STATE.selectedLoginRole);
+      selectLoginRole(APP_STATE.selectedLoginRole, { preserveInputs: true });
       refreshAttendanceTimeGateUI();
       if (document.getElementById("adminStaffTableBody") && APP_STATE.currentUser && APP_STATE.currentUser.isAdmin) {
         renderAdminStaffTable();
@@ -1956,6 +2003,8 @@
 
       const session = selectedSession || (document.getElementById("attSessionSelect") && document.getElementById("attSessionSelect").value) || init.session ||"Sáng";
       const sessionKey = session ==="Chiều"?"Chieu":"Sang";
+      const defaultStartTime = sessionKey === "Sang" ? "06:30:00" : "13:00:00";
+      const defaultEndTime = sessionKey === "Sang" ? "08:30:00" : "17:30:00";
 
       const rawStart = String(cfg[`${dayKey}_${sessionKey}_Start`] ||"").trim();
       const rawEnd = String(cfg[`${dayKey}_${sessionKey}`] ||"").trim();
@@ -1965,28 +2014,34 @@
           return {
             allowed: false,
             windowText:"NGHỈ / KHÓA",
+            timeWindowText:"",
             reason:`${dayLabel} - Ca ${session} được cấu hình nghỉ / khóa cổng điểm danh NGHỈ.`
           };
         }
 
-        const startFormatted = normalizeToDateTimeVN(rawStart, dayKey, sessionKey ==="Sang"?"06:30:00":"13:00:00");
-        const endFormatted = normalizeToDateTimeVN(rawEnd, dayKey, sessionKey ==="Sang"?"08:30:00":"17:30:00");
+        const startFormatted = normalizeToDateTimeVN(rawStart, dayKey, defaultStartTime);
+        const endFormatted = normalizeToDateTimeVN(rawEnd, dayKey, defaultEndTime);
+        const startTimeOnly = extractTimePartFromDateTimeVN(startFormatted, defaultStartTime);
+        const endTimeOnly = extractTimePartFromDateTimeVN(endFormatted, defaultEndTime);
         const startSec = parseTimeToSeconds(startFormatted);
         const endSec = parseTimeToSeconds(endFormatted);
 
         if (startSec !== null && endSec !== null) {
           const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
           const nowDateTimeStr = formatDateTimeVN(now);
+          const timeWindowText = `${startTimeOnly} → ${endTimeOnly}`;
           if (nowSec< startSec || nowSec >endSec) {
             return {
               allowed: false,
               windowText:`${startFormatted} → ${endFormatted}`,
+              timeWindowText,
               reason:`Hiện tại là ${nowDateTimeStr} - ${dayLabel}. Khung giờ quy định điểm danh Ca ${session} là từ ${startFormatted} đến ${endFormatted}.`
             };
           }
           return {
             allowed: true,
             windowText:`${startFormatted} → ${endFormatted}`,
+            timeWindowText,
             reason:""
           };
         }
@@ -1996,11 +2051,12 @@
         return {
           allowed: false,
           windowText:"Khóa theo lịch",
+          timeWindowText:"",
           reason: normalizeSchoolLabels(init.message ||"Ngoài khung giờ điểm danh quy định của nhà trường.")
         };
       }
 
-      return { allowed: true, windowText:"Đang mở", reason:""};
+      return { allowed: true, windowText:"Đang mở", timeWindowText:"", reason:""};
     }
 
     function refreshAttendanceTimeGateUI() {
@@ -2095,7 +2151,8 @@
       }
     };
 
-    function selectLoginRole(roleKey) {
+    function selectLoginRole(roleKey, options = {}) {
+      const preserveInputs = Boolean(options && options.preserveInputs);
       APP_STATE.selectedLoginRole = roleKey;
       ["STUDENT","GVCN","GIAMTHI","ADMIN"].forEach(k =>{
         const card = document.getElementById(`roleCard_${k}`);
@@ -2132,9 +2189,14 @@
       });
 
       APP_STATE.filteredStaffList = filtered;
-      document.getElementById("loginStaffNameInput").value ="";
-      document.getElementById("loginStaffName").value ="";
-      document.getElementById("selectedStaffMeta").classList.add("hidden");
+      const staffInputEl = document.getElementById("loginStaffNameInput");
+      if (!preserveInputs || !staffInputEl || !staffInputEl.value.trim()) {
+        if (staffInputEl) staffInputEl.value ="";
+        document.getElementById("loginStaffName").value ="";
+        document.getElementById("selectedStaffMeta").classList.add("hidden");
+      } else {
+        onLoginStaffSelect();
+      }
     }
 
     function onLoginStaffSelect() {
@@ -2564,9 +2626,15 @@
       APP_STATE.attendance.silentLogs = [];
       APP_STATE.attendance.statusMap = {};
       APP_STATE.attendance.students = [];
+      APP_STATE.attendance.hasUnsavedEdits = false;
       APP_STATE.attendanceSheetCache = {};
       APP_STATE.lastStatsRows = [];
+      APP_STATE.isLoadingLoginStudents = false;
+      APP_STATE.isAuthenticating = false;
       APP_STATE.isSubmittingAttendance = false;
+      APP_STATE.isSubmittingLeave = false;
+      const monSess = document.getElementById("monitorSessionSelect");
+      if (monSess) delete monSess.dataset.initialized;
       document.getElementById("loginStudentPin").value ="";
       document.getElementById("loginStaffPin").value ="";
       document.getElementById("workspaceView").classList.add("hidden");
@@ -2577,6 +2645,17 @@
 
     window.addEventListener("storage", (e) =>{
       if (e.key ==="AI_FACE_UPDATED"&& e.newValue) {
+        try {
+          const info = JSON.parse(e.newValue);
+          if (info && info.className) {
+            delete APP_STATE.studentListCache[info.className];
+            persistStudentListCache();
+            Object.keys(APP_STATE.attendanceSheetCache).forEach(k => {
+              if (k.includes(`_${info.className}_`)) delete APP_STATE.attendanceSheetCache[k];
+            });
+            writeJsonCacheBucket(ATT_SHEET_CACHE_STORAGE_KEY, APP_STATE.attendanceSheetCache, 30);
+          }
+        } catch (_) {}
         const attPanel = document.getElementById("panelAttendance");
         if (attPanel && !attPanel.classList.contains("hidden") && APP_STATE.attendance && APP_STATE.attendance.className) {
           loadAttendanceClassSheet();
@@ -2763,6 +2842,7 @@
           silentLogs: [],
           isEditMode,
           isHardLocked,
+          hasUnsavedEdits: false,
           rowIndex: (res && res.rowIndex) || null,
           subMode: APP_STATE.attendance.subMode ||"LIST"
         };
@@ -2781,7 +2861,7 @@
         callGasApi("getClassData", className, session, dateStr, subject).then(res => {
           APP_STATE.attendanceSheetCache[cacheKey] = res;
           writeJsonCacheBucket(ATT_SHEET_CACHE_STORAGE_KEY, APP_STATE.attendanceSheetCache, 30);
-          if (isStillActiveSelection()) {
+          if (isStillActiveSelection() && !APP_STATE.attendance.hasUnsavedEdits) {
             applySheetResponse(res);
           }
         }).catch(() => {});
@@ -2903,18 +2983,18 @@ function renderAttendanceStudentList() {
 
     function setStudentStatus(key, status, method ="Thủ công", lateNote ="") {
       const gate = refreshAttendanceTimeGateUI();
-      if (!gate.allowed) {
-        showToast("Ngoài khung giờ điểm danh quy định! Không thể thay đổi trạng thái.","error");
+      if (!gate.canWrite) {
+        showToast(
+          APP_STATE.attendance.isHardLocked
+            ? "Sổ điểm danh hôm nay đã khóa sổ, không thể chỉnh sửa!"
+            : "Ngoài khung giờ điểm danh quy định! Không thể thay đổi trạng thái.",
+          "error"
+        );
         return;
       }
       if (!APP_STATE.attendance.statusMap[key]) return;
       const session = document.getElementById("attSessionSelect").value;
       const dateStr = (APP_STATE.initData && APP_STATE.initData.dateStr) || formatDateVN(new Date());
-
-      if (APP_STATE.attendance.isHardLocked) {
-        showToast("Sổ điểm danh hôm nay đã khóa sổ, không thể chỉnh sửa!","error");
-        return;
-      }
 
       const eventId =`${dateStr}_${session}_${APP_STATE.attendance.className}_${key}`;
       APP_STATE.attendance.statusMap[key] = {
@@ -2923,6 +3003,7 @@ function renderAttendanceStudentList() {
         method,
         eventId
       };
+      APP_STATE.attendance.hasUnsavedEdits = true;
 
       if (status !=="PRESENT") {
         APP_STATE.attendance.silentLogs = (APP_STATE.attendance.silentLogs || []).filter(
@@ -2936,8 +3017,13 @@ function renderAttendanceStudentList() {
 
     function promptLateStatus(key) {
       const gate = refreshAttendanceTimeGateUI();
-      if (!gate.allowed) {
-        showToast("Ngoài khung giờ điểm danh quy định!","error");
+      if (!gate.canWrite) {
+        showToast(
+          APP_STATE.attendance.isHardLocked
+            ? "Sổ điểm danh hôm nay đã khóa sổ, không thể chỉnh sửa!"
+            : "Ngoài khung giờ điểm danh quy định!",
+          "error"
+        );
         return;
       }
       APP_STATE.pendingLateStudentKey = key;
@@ -2957,8 +3043,13 @@ function renderAttendanceStudentList() {
 
     function markAllPresent() {
       const gate = refreshAttendanceTimeGateUI();
-      if (!gate.allowed) {
-        showToast("Ngoài khung giờ điểm danh quy định!","error");
+      if (!gate.canWrite) {
+        showToast(
+          APP_STATE.attendance.isHardLocked
+            ? "Sổ điểm danh hôm nay đã khóa sổ, không thể chỉnh sửa!"
+            : "Ngoài khung giờ điểm danh quy định!",
+          "error"
+        );
         return;
       }
       const session = document.getElementById("attSessionSelect").value;
@@ -2974,6 +3065,7 @@ function renderAttendanceStudentList() {
           eventId:`${dateStr}_${session}_${APP_STATE.attendance.className}_${key}`
         };
       });
+      APP_STATE.attendance.hasUnsavedEdits = true;
       updateAttendanceSummary();
       renderAttendanceStudentList();
       showToast("Đã đặt toàn bộ lớp trạng thái Có mặt","success");
@@ -2981,8 +3073,13 @@ function renderAttendanceStudentList() {
 
     function markAllVangKP() {
       const gate = refreshAttendanceTimeGateUI();
-      if (!gate.allowed) {
-        showToast("Ngoài khung giờ điểm danh quy định!","error");
+      if (!gate.canWrite) {
+        showToast(
+          APP_STATE.attendance.isHardLocked
+            ? "Sổ điểm danh hôm nay đã khóa sổ, không thể chỉnh sửa!"
+            : "Ngoài khung giờ điểm danh quy định!",
+          "error"
+        );
         return;
       }
       const { students, statusMap, className } = APP_STATE.attendance;
@@ -3000,6 +3097,7 @@ function renderAttendanceStudentList() {
       });
 
       APP_STATE.attendance.silentLogs = [];
+      APP_STATE.attendance.hasUnsavedEdits = true;
       updateAttendanceSummary();
       renderAttendanceStudentList();
       showToast("Đã đặt lại toàn bộ lớp về Vắng không phép","info");
@@ -3103,8 +3201,13 @@ function renderAttendanceStudentList() {
       }
       if (mode ==="QR"|| mode ==="AI") {
         const gate = refreshAttendanceTimeGateUI();
-        if (!gate.allowed) {
-          showToast("Cổng điểm danh đang khóa ngoài khung giờ quy định!","error");
+        if (!gate.canWrite) {
+          showToast(
+            APP_STATE.attendance.isHardLocked
+              ? "Sổ điểm danh hôm nay đã khóa sổ, không thể mở camera điểm danh!"
+              : "Cổng điểm danh đang khóa ngoài khung giờ quy định!",
+            "error"
+          );
           return;
         }
       }
@@ -3150,7 +3253,9 @@ function renderAttendanceStudentList() {
       stopChatVoiceInput();
       const gate = refreshAttendanceTimeGateUI();
       if (!gate.canWrite) {
-        document.getElementById("qrScanFeedback").textContent ="Cổng đang khóa hoặc vượt giới hạn 2 nguồn/lớp!";
+        document.getElementById("qrScanFeedback").textContent = APP_STATE.attendance.isHardLocked
+          ? "Sổ điểm danh hôm nay đã khóa sổ!"
+          : "Cổng điểm danh đang khóa ngoài khung giờ quy định!";
         return;
       }
       if (typeof Html5Qrcode ==="undefined") {
@@ -3195,7 +3300,9 @@ function renderAttendanceStudentList() {
       const gate = refreshAttendanceTimeGateUI();
       const feedback = document.getElementById("aiScanFeedback");
       if (!gate.canWrite) {
-        feedback.textContent ="Cổng đang khóa hoặc vượt giới hạn 2 nguồn/lớp!";
+        feedback.textContent = APP_STATE.attendance.isHardLocked
+          ? "Sổ điểm danh hôm nay đã khóa sổ!"
+          : "Cổng điểm danh đang khóa ngoài khung giờ quy định!";
         return;
       }
 
@@ -3319,6 +3426,7 @@ function renderAttendanceStudentList() {
                   className: APP_STATE.attendance.className,
                   faceDescriptor: Array.from(det.descriptor)
                 });
+                if (!aiLoopActive) return;
                 if (srv && srv.matched && srv.student) {
                   boxColor ="#10b981";
                   labelText =`✓ ${srv.student.name}`;
@@ -3375,8 +3483,13 @@ function renderAttendanceStudentList() {
     const recentCheckinCooldown = {};
     function handleAutoCheckinMatch(codeOrName, method) {
       const gate = refreshAttendanceTimeGateUI();
-      if (!gate.allowed) {
-        showToast("Ngoài khung giờ điểm danh quy định! Không ghi nhận lượt quét.","error");
+      if (!gate.canWrite) {
+        showToast(
+          APP_STATE.attendance.isHardLocked
+            ? "Sổ điểm danh hôm nay đã khóa sổ, không thể ghi nhận lượt quét!"
+            : "Ngoài khung giờ điểm danh quy định! Không ghi nhận lượt quét.",
+          "error"
+        );
         return;
       }
 
@@ -3415,6 +3528,7 @@ function renderAttendanceStudentList() {
         method,
         eventId
       };
+      APP_STATE.attendance.hasUnsavedEdits = true;
       updateAttendanceSummary();
 
       if (subMode ==="LIST") {
@@ -3451,8 +3565,13 @@ function renderAttendanceStudentList() {
       if (APP_STATE.isSubmittingAttendance) return;
 
       const gate = refreshAttendanceTimeGateUI();
-      if (!gate.allowed) {
-        showToast(`Chỉ được điểm danh trong khung giờ quy định ${gate.windowText}!`,"error");
+      if (!gate.canWrite) {
+        showToast(
+          APP_STATE.attendance.isHardLocked
+            ? "Sổ điểm danh hôm nay đã khóa sổ, không thể gửi báo cáo!"
+            : `Chỉ được điểm danh trong khung giờ quy định ${gate.windowText}!`,
+          "error"
+        );
         return;
       }
 
@@ -3540,18 +3659,20 @@ function renderAttendanceStudentList() {
 
         const msg = await callGasApi("saveAttendance", payload);
         APP_STATE.attendance.isEditMode = true;
+        APP_STATE.attendance.hasUnsavedEdits = false;
         document.getElementById("editModeBanner").classList.remove("hidden");
         const cacheKey = `${dateStr}_${session}_${className}_${subject}`;
         delete APP_STATE.attendanceSheetCache[cacheKey];
         writeJsonCacheBucket(ATT_SHEET_CACHE_STORAGE_KEY, APP_STATE.attendanceSheetCache, 30);
         invalidateReadCaches(["MONITOR", "STATS"]);
-        showToast(typeof msg === "string" ? msg : "Đã đồng bộ & ghi nhận báo cáo thành công!", "success");
+        const toastMsg = (msg && msg.msg) || (typeof msg === "string" ? msg : "Đã đồng bộ & ghi nhận báo cáo thành công!");
+        showToast(toastMsg, "success");
         loadAttendanceClassSheet({ silent: true });
       } catch (err) {
         showToast(err.message, "error");
       } finally {
         APP_STATE.isSubmittingAttendance = false;
-        if (submitBtn) submitBtn.disabled = false;
+        refreshAttendanceTimeGateUI();
         hideLoader();
       }
     }
@@ -3583,6 +3704,15 @@ function renderAttendanceStudentList() {
       if (APP_STATE.isSubmittingLeave) return;
       const u = APP_STATE.currentUser;
       const rawDate = document.getElementById("leaveDateInput").value;
+      const reasonText = document.getElementById("leaveReasonInput").value.trim();
+      if (!rawDate) {
+        showToast("Vui lòng chọn ngày xin nghỉ!", "warning");
+        return;
+      }
+      if (!reasonText) {
+        showToast("Vui lòng nhập lý do xin nghỉ phép!", "warning");
+        return;
+      }
       const dParts = rawDate.split("-");
       const formattedDate = dParts.length === 3 ?`${dParts[2]}/${dParts[1]}/${dParts[0]}`: rawDate;
 
@@ -3592,7 +3722,7 @@ function renderAttendanceStudentList() {
         className: u.className,
         date: formattedDate,
         session: document.getElementById("leaveSessionInput").value,
-        reason: document.getElementById("leaveReasonInput").value.trim()
+        reason: reasonText
       };
 
       APP_STATE.isSubmittingLeave = true;
@@ -3648,9 +3778,10 @@ function renderAttendanceStudentList() {
       const u = APP_STATE.currentUser;
       if (!u) return;
       const background = Boolean(options && options.background);
+      const forceRefresh = Boolean(options && options.forceRefresh);
       const container = document.getElementById("pendingLeaveListContainer");
       const cacheKey = `${u.role}_${u.name}`;
-      const cachedList = APP_STATE.pendingLeaveCache[cacheKey];
+      const cachedList = !forceRefresh ? APP_STATE.pendingLeaveCache[cacheKey] : null;
       const reqSeq = ++APP_STATE.leaveLoadSeq;
 
       if (!background) {
@@ -3685,10 +3816,10 @@ function renderAttendanceStudentList() {
       const u = APP_STATE.currentUser;
       showLoader("Đang cập nhật trạng thái đơn...");
       try {
-        const msg = await callGasApi("approveLeaveRequest", rowIndex, decision, u.name);
+        const msg = await callGasApi("approveLeaveRequest", rowIndex, decision, u.name, u.authToken || "");
         invalidateReadCaches(["ATT", "LEAVE", "MONITOR", "STATS"]);
-        showToast(msg ||"Đã cập nhật đơn!","success");
-        await loadPendingLeaves();
+        showToast((msg && msg.msg) || (typeof msg === "string" ? msg : "Đã cập nhật đơn!"), "success");
+        await loadPendingLeaves({ forceRefresh: true });
       } catch (err) {
         showToast(err.message,"error");
       } finally {
@@ -3699,14 +3830,17 @@ function renderAttendanceStudentList() {
     /* ---------------------------------------------------------------------
      * 6. THỐNG KÊ CHUYÊN CẦN & LỊCH SỬ
      * --------------------------------------------------------------------- */
+    function localIsoDate(d = new Date()) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
     function setDefaultDates() {
       const today = new Date();
       const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-      const toIso = d =>d.toISOString().split("T")[0];
 
-      document.getElementById("leaveDateInput").value = toIso(today);
-      document.getElementById("statsStartDate").value = toIso(firstDay);
-      document.getElementById("statsEndDate").value = toIso(today);
+      document.getElementById("leaveDateInput").value = localIsoDate(today);
+      document.getElementById("statsStartDate").value = localIsoDate(firstDay);
+      document.getElementById("statsEndDate").value = localIsoDate(today);
     }
 
     function initStatsPanel() {
@@ -3763,8 +3897,13 @@ function renderAttendanceStudentList() {
     async function runStatisticsQuery(options = {}) {
       const u = APP_STATE.currentUser;
       if (!u) return;
+      const forceRefresh = Boolean(options && options.forceRefresh);
       const start = document.getElementById("statsStartDate").value;
       const end = document.getElementById("statsEndDate").value;
+      if (start && end && start > end) {
+        showToast("Ngày bắt đầu không được lớn hơn ngày kết thúc!", "warning");
+        return;
+      }
       const tbody = document.getElementById("statsTableBody");
       const cls = u.type === "STUDENT" ? u.className : document.getElementById("statsClassSelect").value;
 
@@ -3776,7 +3915,7 @@ function renderAttendanceStudentList() {
       const cacheKey = u.type === "STUDENT"
         ? `ST_${u.maHS || u.name}_${start}_${end}`
         : `CLS_${cls}_${start}_${end}`;
-      const cachedRows = APP_STATE.statsQueryCache[cacheKey];
+      const cachedRows = !forceRefresh ? APP_STATE.statsQueryCache[cacheKey] : null;
       const reqSeq = ++APP_STATE.statsLoadSeq;
 
       if (Array.isArray(cachedRows)) {
@@ -3833,10 +3972,12 @@ function renderAttendanceStudentList() {
         csv += line +"\n";
       });
       const blob = new Blob([csv], { type:"text/csv;charset=utf-8;"});
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download =`ThongKe_ChuyenCan_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.href = url;
+      a.download =`ThongKe_ChuyenCan_${localIsoDate(new Date())}.csv`;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     /* ---------------------------------------------------------------------
@@ -3859,12 +4000,15 @@ function renderAttendanceStudentList() {
     function renderClassOfficersItems(cls, students) {
       const container = document.getElementById("classOfficersContainer");
       if (!container) return;
-      const roles = ["Thành viên","Lớp trưởng","Lớp phó","Bí thư","Tổ trưởng"];
+      const baseRoles = ["Thành viên","Lớp trưởng","Lớp phó","Bí thư","Tổ trưởng"];
       if (!Array.isArray(students) || students.length === 0) {
         container.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Chưa có danh sách học sinh của lớp này.</div>';
         return;
       }
-      container.innerHTML = students.map((st, idx) => `
+      container.innerHTML = students.map((st, idx) => {
+        const curRole = String(st.role || "").trim() || "Thành viên";
+        const roles = baseRoles.includes(curRole) ? baseRoles : [...baseRoles, curRole];
+        return `
         <div class="p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50">
           <div>
             <div class="font-bold text-sm text-slate-900">${idx + 1}. ${escapeHtml(st.name)}</div>
@@ -3873,11 +4017,12 @@ function renderAttendanceStudentList() {
           <div class="flex items-center gap-2">
             <select onchange="updateOfficerRole('${escapeAttr(cls)}','${escapeAttr(st.maHS || st.name)}', this.value)"
                     class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-navy-900">
-              ${roles.map(r => `<option value="${r}"${st.role === r ?"selected":""}>${r}</option>`).join("")}
+              ${roles.map(r => `<option value="${escapeHtml(r)}"${curRole === r ?" selected":""}>${escapeHtml(r)}</option>`).join("")}
             </select>
           </div>
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
 
     async function loadClassOfficersList() {
@@ -3911,9 +4056,10 @@ function renderAttendanceStudentList() {
       const u = APP_STATE.currentUser;
       showLoader("Đang cập nhật chức vụ...");
       try {
-        const res = await callGasApi("updateStudentAttendanceRole", cls, studentIdOrName, newRole, u.name, u.role);
+        const res = await callGasApi("updateStudentAttendanceRole", cls, studentIdOrName, newRole, u.name, u.role, u.authToken || "");
         if (res && res.status ==="error") {
           showToast(res.msg,"error");
+          loadClassOfficersList();
         } else {
           delete APP_STATE.studentListCache[cls];
           persistStudentListCache();
@@ -3925,6 +4071,7 @@ function renderAttendanceStudentList() {
         }
       } catch (err) {
         showToast(err.message,"error");
+        loadClassOfficersList();
       } finally {
         hideLoader();
       }
@@ -3954,6 +4101,7 @@ function renderAttendanceStudentList() {
 
     async function loadSchoolMonitorStats(options = {}) {
       const init = APP_STATE.initData || {};
+      const forceRefresh = Boolean(options && options.forceRefresh);
       const sessionSel = document.getElementById("monitorSessionSelect");
       if (!sessionSel.dataset.initialized) {
         sessionSel.value = init.session ||"Sáng";
@@ -3962,7 +4110,7 @@ function renderAttendanceStudentList() {
       const session = sessionSel.value;
       const dateStr = init.dateStr || formatDateVN(new Date());
       const cacheKey = `${dateStr}_${session}`;
-      const cachedStats = APP_STATE.monitorStatsCache[cacheKey];
+      const cachedStats = !forceRefresh ? APP_STATE.monitorStatsCache[cacheKey] : null;
       const reqSeq = ++APP_STATE.monitorLoadSeq;
       const syncTag = document.getElementById("monitorSyncStatus");
 
@@ -4054,10 +4202,12 @@ function renderAttendanceStudentList() {
         if (res && res.status ==="success") {
           const bytes = Uint8Array.from(atob(res.content), c =>c.charCodeAt(0));
           const blob = new Blob([bytes], { type: res.mimeType });
+          const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
+          a.href = url;
           a.download = res.filename;
           a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
       } catch (err) {
         showToast(err.message,"error");
@@ -4100,14 +4250,16 @@ function renderAttendanceStudentList() {
           filename: file.name,
           targetType,
           adminName: u.name,
+          authToken: u.authToken || "",
           rows: parsedRows
         });
 
-        showToast(typeof msg ==="string"? msg :"Nạp dữ liệu thành công!","success");
+        showToast((msg && msg.msg) || (typeof msg ==="string"? msg :"Nạp dữ liệu thành công!"),"success");
         fileInput.value ="";
         APP_STATE.studentListCache = {};
         persistStudentListCache();
-        APP_STATE.attendanceSheetCache = {};
+        APP_STATE.loginClassStudents = [];
+        invalidateReadCaches(["MONITOR", "LEAVE", "STATS", "ATT"]);
         await loadInitialAppData({ silent: true });
         renderAdminStaffTable();
       } catch (err) {
@@ -4432,6 +4584,11 @@ Thuộc lớp: ${cls}?`)) {
         } else {
           onDeleteStudentClassChange(true);
         }
+        if (document.getElementById("loginStudentClass")?.value === cls) {
+          APP_STATE.loginClassStudents = Array.isArray(APP_STATE.studentListCache[cls])
+            ? APP_STATE.studentListCache[cls]
+            : [];
+        }
 
         Object.keys(APP_STATE.attendanceSheetCache).forEach(k => {
           if (k.includes(`_${cls}_`)) delete APP_STATE.attendanceSheetCache[k];
@@ -4478,7 +4635,8 @@ Thuộc lớp: ${cls}?`)) {
     async function loadAdminSystemConfig() {
       try {
         const cfg = await callGasApi("getAdminConfig");
-        document.getElementById("cfgRequireSubject").checked = Boolean(cfg.requireSubject);
+        const isReqSubj = cfg.requireSubject === true || String(cfg.requireSubject).toLowerCase() === "true";
+        document.getElementById("cfgRequireSubject").checked = isReqSubj;
 
         const defaultSangSubj = cfg.subjectList_Sang || DEFAULT_SUBJECTS_TEXT;
         const defaultChieuSubj = cfg.subjectList_Chieu || DEFAULT_SUBJECTS_TEXT;
@@ -4647,11 +4805,11 @@ Thuộc lớp: ${cls}?`)) {
                 ${d.label}
               </button>
             </td>
-            <td class="py-1.5 px-3"><input type="text"id="cfg_${d.k}_Sang_Start"value="${escapeAttr(row.Sang_Start)}"oninput="syncTableCellToDraft('${d.k}','Sang_Start', this.value)"onblur="normalizeTableCellOnBlur('${d.k}','Sang_Start','06:30:00', this)"class="w-44 min-w-[175px] rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-[11px]"/></td>
-            <td class="py-1.5 px-3"><input type="text"id="cfg_${d.k}_Sang"value="${escapeAttr(row.Sang)}"oninput="syncTableCellToDraft('${d.k}','Sang', this.value)"onblur="normalizeTableCellOnBlur('${d.k}','Sang','08:30:00', this)"class="w-44 min-w-[175px] rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-[11px]"/></td>
-            <td class="py-1.5 px-3"><input type="text"id="cfg_${d.k}_Chieu_Start"value="${escapeAttr(row.Chieu_Start)}"oninput="syncTableCellToDraft('${d.k}','Chieu_Start', this.value)"onblur="normalizeTableCellOnBlur('${d.k}','Chieu_Start','13:00:00', this)"class="w-44 min-w-[175px] rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-[11px]"/></td>
-            <td class="py-1.5 px-3"><input type="text"id="cfg_${d.k}_Chieu"value="${escapeAttr(row.Chieu)}"oninput="syncTableCellToDraft('${d.k}','Chieu', this.value)"onblur="normalizeTableCellOnBlur('${d.k}','Chieu','17:30:00', this)"class="w-44 min-w-[175px] rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-[11px]"/></td>
-            <td class="py-1.5 px-3 text-[11px] text-slate-500 max-w-[200px] truncate"title="Sáng: ${escapeAttr(row.Sang_Subjects)} | Chiều: ${escapeAttr(row.Chieu_Subjects)}">
+            <td class="py-1.5 px-3"><input type="text"id="cfg_${d.k}_Sang_Start"value="${escapeHtml(row.Sang_Start)}"oninput="syncTableCellToDraft('${d.k}','Sang_Start', this.value)"onblur="normalizeTableCellOnBlur('${d.k}','Sang_Start','06:30:00', this)"class="w-44 min-w-[175px] rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-[11px]"/></td>
+            <td class="py-1.5 px-3"><input type="text"id="cfg_${d.k}_Sang"value="${escapeHtml(row.Sang)}"oninput="syncTableCellToDraft('${d.k}','Sang', this.value)"onblur="normalizeTableCellOnBlur('${d.k}','Sang','08:30:00', this)"class="w-44 min-w-[175px] rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-[11px]"/></td>
+            <td class="py-1.5 px-3"><input type="text"id="cfg_${d.k}_Chieu_Start"value="${escapeHtml(row.Chieu_Start)}"oninput="syncTableCellToDraft('${d.k}','Chieu_Start', this.value)"onblur="normalizeTableCellOnBlur('${d.k}','Chieu_Start','13:00:00', this)"class="w-44 min-w-[175px] rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-[11px]"/></td>
+            <td class="py-1.5 px-3"><input type="text"id="cfg_${d.k}_Chieu"value="${escapeHtml(row.Chieu)}"oninput="syncTableCellToDraft('${d.k}','Chieu', this.value)"onblur="normalizeTableCellOnBlur('${d.k}','Chieu','17:30:00', this)"class="w-44 min-w-[175px] rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-[11px]"/></td>
+            <td class="py-1.5 px-3 text-[11px] text-slate-500 max-w-[200px] truncate"title="Sáng: ${escapeHtml(row.Sang_Subjects)} | Chiều: ${escapeHtml(row.Chieu_Subjects)}">
               Sáng: ${escapeHtml(row.Sang_Subjects)}
             </td>
           </tr>
@@ -4711,10 +4869,12 @@ Thuộc lớp: ${cls}?`)) {
         const msg = await callGasApi("saveAdminConfig", payload, u.name || "", u.authToken || "");
         if (APP_STATE.initData && APP_STATE.initData.config) {
           Object.assign(APP_STATE.initData.config, payload);
+          APP_STATE.initData.requireSubject = payload.requireSubject === "true";
           persistInitDataCache(APP_STATE.initData);
+          refreshHeaderGateUI();
           refreshAttendanceTimeGateUI();
         }
-        showToast(msg ||"Đã lưu cấu hình!","success");
+        showToast((msg && msg.msg) || (typeof msg === "string" ? msg : "Đã lưu cấu hình!"),"success");
         loadInitialAppData({ silent: true });
       } catch (err) {
         showToast(err.message,"error");
@@ -4826,8 +4986,7 @@ Thuộc lớp: ${cls}?`)) {
     const CHAT_VOICE_STATE = {
       recognition: null,
       isListening: false,
-      finalTranscript: "",
-      lastBotReplyText: "Xin chào! Mình là Trợ lý trí tuệ nhân tạo Điểm Danh Trung học phổ thông. Bạn cần hướng dẫn sử dụng cổng điểm danh, xin nghỉ phép hay tra cứu chuyên cần?"
+      finalTranscript: ""
     };
 
     function spellUnknownEnglishTokenInVietnamese(token) {
@@ -4846,9 +5005,9 @@ Thuộc lớp: ${cls}?`)) {
         "sang", "chieu", "ngay", "thang", "nam", "gio", "phut", "giay", "vang", "co",
         "mat", "tre", "bo", "tiet", "dong", "phuc", "kiem", "tra", "bao", "cao", "gui",
         "duyet", "xem", "thong", "ke", "chuyen", "can", "vi", "pham", "tai", "khoan",
-        "mat", "khau", "dang", "nhap", "xuat", "cong", "tram", "anh", "khuon", "mat",
+        "khau", "dang", "nhap", "xuat", "cong", "tram", "anh", "khuon",
         "quet", "the", "cam", "on", "ban", "vui", "long", "thu", "lai", "sau", "nhe",
-        "khong", "duoc", "chua", "da", "hoan", "tat", "thanh", "cong", "loi", "ket", "noi"
+        "khong", "duoc", "chua", "da", "hoan", "tat", "thanh", "loi", "ket", "noi"
       ]);
       if (commonViNoAccent.has(token.toLowerCase())) return token;
       if (/^[A-Z]{2,5}$/.test(token)) {
@@ -4922,6 +5081,7 @@ Thuộc lớp: ${cls}?`)) {
           if (secNum > 0) out += ` ${secNum} giây`;
           return out;
         })
+        .replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g, (_, d, m, y) => `ngày ${parseInt(d, 10)} tháng ${parseInt(m, 10)} năm ${y}`)
         .replace(/(\d+)\s*\/\s*(\d+)/g, "$1 trên $2")
         .replace(/%/g, " phần trăm")
         .replace(/&/g, " và ")
@@ -4979,6 +5139,9 @@ Thuộc lớp: ${cls}?`)) {
         return;
       }
 
+      if (window.KhoaHocTTS && typeof window.KhoaHocTTS.stop === "function") {
+        window.KhoaHocTTS.stop();
+      }
       if ("speechSynthesis"in window) {
         window.speechSynthesis.cancel();
       }
@@ -5128,7 +5291,6 @@ Thuộc lớp: ${cls}?`)) {
       const rawText = (bodyEl ? bodyEl.innerText : (bubble ? bubble.innerText : "")).trim();
       if (!rawText) return;
 
-      CHAT_VOICE_STATE.lastBotReplyText = rawText;
       const vietnamesePlain = normalizeTextFor100PercentVietnamese(rawText);
       if (!vietnamesePlain) return;
 
@@ -5138,9 +5300,6 @@ Thuộc lớp: ${cls}?`)) {
           voice: "vi-VN-Neural2-A",
           speakingRate: 0.98
         });
-        if (typeof window.KhoaHocTTS.unlockAudio === "function") {
-          window.KhoaHocTTS.unlockAudio();
-        }
         window.KhoaHocTTS.speak(vietnamesePlain, btn);
       } else {
         showToast("Đang nạp module tts-khoahoc.js, vui lòng thử lại sau giây lát.", "warning");
@@ -5267,11 +5426,10 @@ Thuộc lớp: ${cls}?`)) {
       try {
         const reply = await sendMessageToChatBoxBackend(text);
         if (typingEl) typingEl.remove();
-        CHAT_VOICE_STATE.lastBotReplyText = String(reply || "").trim();
         appendChatBubble(reply, "bot");
       } catch (err) {
         if (typingEl) typingEl.remove();
-        appendChatBubble(" "+ err.message,"bot");
+        appendChatBubble("Lỗi: " + err.message, "bot");
       } finally {
         btn.disabled = false;
         btn.textContent ="Gửi";
@@ -5327,6 +5485,13 @@ Thuộc lớp: ${cls}?`)) {
           return;
         }
         u.pin = newPin;
+        if (type === "HS" && u.className) {
+          delete APP_STATE.studentListCache[u.className];
+          persistStudentListCache();
+          if (document.getElementById("loginStudentClass")?.value === u.className) {
+            APP_STATE.loginClassStudents = [];
+          }
+        }
         showToast("Đổi mã PIN thành công!","success");
         closeModal("changePinModal");
       } catch (err) {
@@ -5429,10 +5594,16 @@ Thuộc lớp: ${cls}?`)) {
     }
 
     function escapeAttr(str) {
-      return String(str ||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+      return escapeHtml(
+        String(str || "")
+          .replace(/\\/g, "\\\\")
+          .replace(/'/g, "\\'")
+          .replace(/\r/g, "")
+          .replace(/\n/g, "\\n")
+      );
     }
   </script>
-  <script src="./tts-khoahoc.js?v=1.4.0"></script>
+  <script src="./tts-khoahoc.js?v=1.4.1"></script>
   <script>
     if (window.KhoaHocTTS && typeof window.KhoaHocTTS.configure === "function") {
       window.KhoaHocTTS.configure({

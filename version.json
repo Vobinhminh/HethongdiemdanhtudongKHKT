@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
-  "build": "20261201-20",
+  "version": "1.4.1",
+  "build": "20261203-01",
   "forceUpdate": true,
-  "changelog": "Phiên bản 1.4.0: Bổ sung chức năng Xóa Học Sinh Khỏi Lớp trong mục Quản trị hệ thống, đồng bộ truyền authToken cho toàn bộ tác vụ quản trị, tự động dọn cache và đồng bộ công thức QR/ảnh mẫu AI sau khi xóa."
+  "changelog": "Phiên bản 1.4.1: Đồng bộ phiên bản toàn hệ thống, sửa lỗi múi giờ lọc thống kê, khóa thao tác khi sổ đã khóa, bảo vệ dữ liệu đang nhập khi đồng bộ nền, xử lý an toàn TTS đa luồng, bổ sung API fallback cho Chatbot khi chạy GAS độc lập và dọn mã thừa."
 }
