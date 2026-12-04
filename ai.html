@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport"content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="manifest"href="manifest.json">
+  <link rel="manifest" href="manifest.json?v=1.4.9">
   <link rel="icon"type="image/png"sizes="192x192"href="icon-192.png">
   <link rel="apple-touch-icon"href="icon-192.png">
   <meta name="theme-color"content="#e0f2fe">
@@ -47,6 +47,19 @@
       50% { border-color: rgba(2, 132, 199, 1); box-shadow: 0 0 26px rgba(2, 132, 199, 0.45); }
     }
     .ai-scanner-active { animation: pulseBorder 2.5s infinite; }
+
+    html, body, button, a, select, input {
+      touch-action: manipulation;
+    }
+    @media (max-width: 640px) {
+      input[type="text"],
+      input[type="search"],
+      input[type="password"],
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -439,6 +452,11 @@
     let latestFaceLandmarks = null;
     let lastSegTimestamp = 0;
     let lastMeshTimestamp = 0;
+
+    const aiInputCanvas = document.createElement('canvas');
+    aiInputCanvas.width = 360;
+    aiInputCanvas.height = 480;
+    const aiInputCtx = aiInputCanvas.getContext('2d', { alpha: false, desynchronized: true });
 
     const workCanvas = document.createElement('canvas');
     workCanvas.width = DEVICE_PROFILE.workWidth;
@@ -1596,15 +1614,20 @@
         lastSegTimestamp = 0;
         lastMeshTimestamp = 0;
 
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+
         cameraObj = new Camera(videoEl, {
           onFrame: async () =>{
             if (!isAiRunning || videoEl.readyState< 2) return;
+            syncVideoToPortraitInputCanvas(videoEl);
             const now = performance.now();
 
             if (!isSegBusy && (now - lastSegTimestamp >= DEVICE_PROFILE.segIntervalMs)) {
               isSegBusy = true;
               lastSegTimestamp = now;
-              selfieSegmentation.send({ image: videoEl })
+              selfieSegmentation.send({ image: aiInputCanvas })
                 .catch(() =>{})
                 .finally(() =>{ isSegBusy = false; });
             }
@@ -1612,17 +1635,18 @@
             if (!isMeshBusy && (now - lastMeshTimestamp >= DEVICE_PROFILE.meshIntervalMs)) {
               isMeshBusy = true;
               lastMeshTimestamp = now;
-              faceMesh.send({ image: videoEl })
+              faceMesh.send({ image: aiInputCanvas })
                 .catch(() =>{})
                 .finally(() =>{ isMeshBusy = false; });
             }
           },
-          width: DEVICE_PROFILE.isLowEnd ? 320 : 360,
-          height: DEVICE_PROFILE.isLowEnd ? 426 : 480,
+          width: 640,
+          height: 480,
           facingMode:"user"
         });
 
         await cameraObj.start();
+        await resetAiStationCameraZoom(videoEl);
         loader.classList.add('hidden');
         startRenderLoop();
       } catch (err) {
@@ -1662,10 +1686,52 @@
       }
     }
 
+    async function resetAiStationCameraZoom(videoEl) {
+      try {
+        const stream = videoEl && videoEl.srcObject;
+        if (!stream || typeof stream.getVideoTracks !== 'function') return;
+        const track = stream.getVideoTracks()[0];
+        if (!track || typeof track.getCapabilities !== 'function') return;
+        const caps = track.getCapabilities();
+        const adv = [];
+        if (caps && caps.zoom && typeof caps.zoom.min === 'number') {
+          const wideZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.0));
+          adv.push({ zoom: wideZoom });
+        }
+        if (caps && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+          adv.push({ focusMode: 'continuous' });
+        }
+        if (adv.length > 0 && typeof track.applyConstraints === 'function') {
+          await track.applyConstraints({ advanced: adv });
+        }
+      } catch (_) {}
+    }
+
+    function syncVideoToPortraitInputCanvas(videoEl) {
+      const vw = videoEl.videoWidth || 360;
+      const vh = videoEl.videoHeight || 480;
+      const tw = aiInputCanvas.width;
+      const th = aiInputCanvas.height;
+      const targetAspect = tw / th;
+      const srcAspect = vw / vh;
+
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (srcAspect > targetAspect) {
+        sw = Math.round(vh * targetAspect);
+        sx = Math.max(0, Math.floor((vw - sw) / 2));
+      } else if (srcAspect < targetAspect) {
+        sh = Math.round(vw / targetAspect);
+        sy = Math.max(0, Math.floor((vh - sh) / 2));
+      }
+      aiInputCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, tw, th);
+    }
+
     function renderAiCanvasAndAnalyze() {
       const videoEl = document.getElementById('ai-video-raw');
       const canvas = document.getElementById('ai-canvas-ar');
       if (!videoEl || !canvas || videoEl.readyState< 2) return;
+
+      syncVideoToPortraitInputCanvas(videoEl);
 
       const ctx = canvas.getContext('2d', { alpha: false });
       const w = canvas.width;
@@ -1680,7 +1746,7 @@
       workCtx.scale(-1, 1);
 
       if (latestSegmentationMask) {
-        workCtx.drawImage(videoEl, 0, 0, ww, wh);
+        workCtx.drawImage(aiInputCanvas, 0, 0, ww, wh);
         workCtx.globalCompositeOperation ='destination-in';
         if (supportsCanvasFilter) workCtx.filter ='blur(1px)';
         workCtx.drawImage(latestSegmentationMask, 0, 0, ww, wh);
@@ -1689,7 +1755,7 @@
         workCtx.globalCompositeOperation ='destination-over';
         workCtx.drawImage(cachedBgCanvas, 0, 0, ww, wh);
       } else {
-        workCtx.drawImage(videoEl, 0, 0, ww, wh);
+        workCtx.drawImage(aiInputCanvas, 0, 0, ww, wh);
       }
       workCtx.restore();
 
@@ -1770,7 +1836,7 @@
       const stepText = `${Math.min(captureStep + 1, 3)}/3`;
 
       // 1. Kiểm tra kích thước khuôn mặt phù hợp vòng tròn
-      if (facePxW < 105 || facePxH < 125) {
+      if (facePxW < 92 || facePxH < 112) {
         titleEl.innerText = "Đưa khuôn mặt lại gần vòng tròn";
         titleEl.className = "text-sm font-extrabold text-amber-600";
         subEl.innerText = "Khuôn mặt đang nhỏ hơn khung vòng tròn";
@@ -1780,7 +1846,7 @@
         updateHoldRingAndCaptureButton(0, false, `Đưa mặt lại gần vòng tròn (${stepText})`);
         return;
       }
-      if (facePxW > 195 || facePxH > 225) {
+      if (facePxW > 205 || facePxH > 235) {
         titleEl.innerText = "Đưa khuôn mặt ra xa một chút";
         titleEl.className = "text-sm font-extrabold text-amber-600";
         subEl.innerText = "Khuôn mặt đang vượt quá kích thước vòng tròn";
@@ -2160,7 +2226,27 @@
     }
   </script>
   <script>
-    const APP_VERSION = "1.4.2";
+    const APP_VERSION = "1.4.9";
+
+    function hasUnsavedCapturedAiPhotos() {
+      try {
+        if (typeof capturedPhotos !== "undefined" && Array.isArray(capturedPhotos) && capturedPhotos.some(Boolean)) {
+          return true;
+        }
+        const uploadBtn = document.getElementById("btn-upload-ai");
+        if (uploadBtn && uploadBtn.disabled && uploadBtn.innerText && uploadBtn.innerText.includes("Đang")) {
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    window.addEventListener("beforeunload", (e) => {
+      if (hasUnsavedCapturedAiPhotos()) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
 
     async function checkAppUpdate() {
       try {
@@ -2169,6 +2255,13 @@
         const remote = await res.json();
 
         if (remote.version && String(remote.version) !== APP_VERSION) {
+          if (hasUnsavedCapturedAiPhotos()) {
+            console.log(`Hoãn tự động tải lại phiên bản ${remote.version} vì đang có ảnh khuôn mặt chưa lưu.`);
+            return;
+          }
+          const reloadKey = `HTDD_AI_RELOADED_TO_${remote.version}`;
+          if (sessionStorage.getItem(reloadKey)) return;
+          sessionStorage.setItem(reloadKey, "1");
           if ("caches"in window) {
             const cacheNames = await caches.keys();
             await Promise.all(cacheNames.map(name =>caches.delete(name)));
@@ -2179,7 +2272,7 @@
               await reg.unregister();
             }
           }
-          if (remote.forceUpdate) {
+          if (remote.forceUpdate !== false) {
             const url = new URL(window.location.href);
             url.searchParams.set("v", remote.version);
             window.location.replace(url.toString());

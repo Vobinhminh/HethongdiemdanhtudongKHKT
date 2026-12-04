@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport"content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="manifest"href="manifest.json?v=1.4.2">
+  <link rel="manifest" href="manifest.json?v=1.4.9">
   <link rel="icon"type="image/png"sizes="192x192"href="icon-192.png">
   <link rel="apple-touch-icon"href="icon-192.png">
   <meta name="theme-color"content="#1e3d59">
@@ -15,7 +15,22 @@
   <meta http-equiv="Expires" content="0"/>
   <title>Cổng Điểm Danh & Trạm AI Trung Học Phổ Thông</title>
   <script>
-      const APP_VERSION = "1.4.2"; // Cập nhật đồng bộ với version.json
+      const APP_VERSION = "1.4.9"; // Cập nhật đồng bộ với version.json
+
+      function hasPendingUnsavedWork() {
+        try {
+          if (typeof APP_STATE !== "undefined" && APP_STATE && APP_STATE.attendance && APP_STATE.attendance.hasUnsavedEdits) {
+            return true;
+          }
+          if (typeof SILENT_LOG_QUEUE !== "undefined" && Array.isArray(SILENT_LOG_QUEUE) && SILENT_LOG_QUEUE.length > 0) {
+            return true;
+          }
+          if (typeof APP_STATE !== "undefined" && APP_STATE && APP_STATE.isSubmittingAttendance) {
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      }
 
       async function checkAppUpdate() {
         try {
@@ -24,6 +39,13 @@
           const remote = await res.json();
 
           if (remote.version && String(remote.version) !== APP_VERSION) {
+            if (hasPendingUnsavedWork()) {
+              console.log(`Hoãn tự động tải lại phiên bản ${remote.version} vì đang có dữ liệu điểm danh chưa gửi.`);
+              if (typeof showToast === "function") {
+                showToast("Có phiên bản mới, hệ thống sẽ tự cập nhật sau khi bạn gửi báo cáo điểm danh.", "info");
+              }
+              return;
+            }
             const reloadKey = `HTDD_RELOADED_TO_${remote.version}`;
             if (sessionStorage.getItem(reloadKey)) return;
             sessionStorage.setItem(reloadKey, "1");
@@ -136,6 +158,39 @@
     .ai-scanning-ring {
       animation: pulseBorder 2s infinite;
     }
+
+    /* Chống tự động phóng to màn hình và chống cắt/zoom luồng camera trên điện thoại */
+    html, body, button, a, select, input {
+      touch-action: manipulation;
+    }
+    @media (max-width: 640px) {
+      input[type="text"],
+      input[type="search"],
+      input[type="password"],
+      input[type="number"],
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+    #qrReaderBox {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+    }
+    #qrReaderBox video {
+      width: 100% !important;
+      height: auto !important;
+      max-height: 360px !important;
+      object-fit: contain !important;
+      border-radius: 0.75rem;
+      display: block;
+      margin: 0 auto;
+    }
+    #qrReaderBox > div,
+    #qrReaderBox canvas {
+      max-width: 100% !important;
+    }
     .pin-masked-input {
       -webkit-text-security: disc;
       text-security: disc;
@@ -149,6 +204,64 @@
       color: #3730a3;
       border-color: #a5b4fc;
       animation: ttsSpeakPulse 1.5s infinite;
+    }
+
+    /* Chế độ Tối cho Chatbox */
+    #chatBoxWindow.chat-dark {
+      background-color: #0f172a !important;
+      border-color: #334155 !important;
+    }
+    #chatBoxWindow.chat-dark #chatMessagesContainer {
+      background-color: #0b1220 !important;
+      color: #e2e8f0 !important;
+    }
+    #chatBoxWindow.chat-dark #chatMessagesContainer .bg-white {
+      background-color: #1e293b !important;
+      border-color: #334155 !important;
+      color: #e2e8f0 !important;
+    }
+    #chatBoxWindow.chat-dark .chat-bot-msg-body {
+      color: #e2e8f0 !important;
+    }
+    #chatBoxWindow.chat-dark .chat-copy-bubble-btn,
+    #chatBoxWindow.chat-dark .chat-tts-bubble-btn {
+      background-color: #334155 !important;
+      border-color: #475569 !important;
+      color: #e2e8f0 !important;
+    }
+    #chatBoxWindow.chat-dark .chat-copy-bubble-btn:hover,
+    #chatBoxWindow.chat-dark .chat-tts-bubble-btn:hover {
+      background-color: #475569 !important;
+    }
+    #chatBoxWindow.chat-dark #chatQuickSuggestionsBar {
+      background-color: #111827 !important;
+      border-color: #334155 !important;
+    }
+    #chatBoxWindow.chat-dark #chatQuickSuggestionsBar button {
+      background-color: #1e293b !important;
+      border-color: #475569 !important;
+      color: #cbd5e1 !important;
+    }
+    #chatBoxWindow.chat-dark #chatQuickSuggestionsBar button:hover {
+      background-color: #334155 !important;
+      color: #ffffff !important;
+    }
+    #chatBoxWindow.chat-dark #chatInputForm {
+      background-color: #0f172a !important;
+      border-color: #334155 !important;
+    }
+    #chatBoxWindow.chat-dark #chatInputField {
+      background-color: #1e293b !important;
+      border-color: #475569 !important;
+      color: #f8fafc !important;
+    }
+    #chatBoxWindow.chat-dark #chatInputField::placeholder {
+      color: #94a3b8 !important;
+    }
+    #chatBoxWindow.chat-dark #btnVoiceChat {
+      background-color: #1e293b !important;
+      border-color: #475569 !important;
+      color: #cbd5e1 !important;
     }
   </style>
 </head>
@@ -446,7 +559,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <div>
                 <label class="block text-[10px] font-bold text-slate-500 uppercase">Lớp điểm danh</label>
-                <select id="attClassSelect"onchange="loadAttendanceClassSheet()"
+                <select id="attClassSelect"onchange="onAttendanceClassChange()"
                         class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-navy-900 focus:ring-2 focus:ring-navy-800">
                 </select>
               </div>
@@ -479,11 +592,7 @@
           </div>
 
           <!-- THÔNG BÁO CHẾ ĐỘ CHỈNH SỬA -->
-          <div id="editModeBanner"class="hidden mt-4 rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 flex items-center justify-between gap-2 text-xs text-amber-900">
-            <div class="flex items-center gap-2">
-              <span><strong>Chế độ Cập nhật - Chỉnh sửa:</strong>Lớp đã gửi báo cáo cho ca/môn này. Mọi thay đổi sẽ ghi đè cập nhật vào báo cáo hiện tại.</span>
-            </div>
-          </div>
+          <div id="editModeBanner" class="hidden"></div>
 
           <!-- CHỈ SỐ THỐNG KÊ NHANH -->
           <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 my-4">
@@ -587,13 +696,24 @@
                   <button type="button"onclick="stopAiScanner()"class="text-xs px-2.5 py-1 rounded bg-white/10 hover:bg-white/20">Tắt Camera</button>
                 </div>
               </div>
-              <div class="relative rounded-xl overflow-hidden bg-black aspect-video ai-scanning-ring">
-                <video id="aiVideoEl"autoplay muted playsinline class="w-full h-full object-cover"></video>
-                <canvas id="aiOverlayCanvas"class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+              <div id="aiCameraViewport" class="relative mx-auto w-full max-w-md rounded-xl overflow-hidden bg-black aspect-[4/3] max-h-[62vh] sm:max-h-[400px] ai-scanning-ring">
+                <video id="aiVideoEl" autoplay muted playsinline class="w-full h-full object-contain"></video>
+                <canvas id="aiOverlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
               </div>
               <div id="aiLastMatchBanner"class="hidden rounded-xl bg-emerald-500/20 border border-emerald-400/40 px-3 py-2 text-xs text-emerald-300 font-bold"></div>
               <p id="aiScanFeedback"class="text-xs text-emerald-300 font-medium">Đang khởi tạo mô hình nhận diện khuôn mặt...</p>
             </div>
+          </div>
+
+          <!-- CẢNH BÁO DỮ LIỆU NHÁP CHƯA GỬI BÁO CÁO -->
+          <div id="unsavedDraftBanner"class="hidden mt-4 rounded-xl bg-amber-50 border border-amber-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+            <div class="flex items-center gap-2 font-semibold">
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+              <span id="unsavedDraftText">Đang có dữ liệu điểm danh nháp chưa gửi lên sổ chính (đã tự động lưu tạm trên thiết bị).</span>
+            </div>
+            <button type="button"onclick="discardCurrentAttendanceDraft()"class="text-[11px] font-bold text-rose-700 hover:underline">
+              Hủy nháp &amp; tải lại từ máy chủ
+            </button>
           </div>
 
           <!-- THANH NỘP BÁO CÁO ĐIỂM DANH -->
@@ -800,6 +920,11 @@
             <div id="monMissingClassesGrid"class="flex flex-wrap gap-2">
               <span class="text-xs text-slate-400">Đang tải...</span>
             </div>
+          </div>
+
+          <div id="monSubmittedSection" class="mt-4 pt-4 border-t border-slate-200 hidden">
+            <h4 class="text-xs font-bold uppercase text-slate-600 mb-2">Danh sách các lớp đã nộp / khóa sổ (Quản trị có thể bấm để mở lại điểm danh):</h4>
+            <div id="monSubmittedClassesGrid" class="flex flex-wrap gap-2"></div>
           </div>
         </div>
       </div>
@@ -1180,6 +1305,10 @@
           </div>
         </div>
         <div class="flex items-center gap-1">
+          <button type="button" id="btnChatThemeToggle" onclick="toggleChatTheme()" title="Chuyển chế độ Sáng / Tối"
+                  class="text-white/85 hover:text-white text-[11px] font-bold px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 transition">
+            Tối
+          </button>
           <button type="button"onclick="resetChatConversation()"title="Làm mới cuộc trò chuyện"
                   class="text-white/75 hover:text-white text-xs font-bold px-2 py-1 rounded-lg hover:bg-white/10 transition">
             ↺
@@ -1210,15 +1339,15 @@
       <div id="chatQuickSuggestionsBar" class="px-3 py-2 bg-slate-100 border-t border-slate-200 flex gap-1.5 overflow-x-auto">
         <button type="button" onclick="sendQuickChatPrompt('Hướng dẫn cách chọn lớp và nhập mã PIN điểm danh')"
                 class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 transition">
-          🔐 Cách đăng nhập &amp; PIN
+          Cách đăng nhập &amp; PIN
         </button>
         <button type="button" onclick="sendQuickChatPrompt('Cách học sinh gửi đơn xin nghỉ phép trực tuyến')"
                 class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 transition">
-          📝 Xin nghỉ phép online
+          Xin nghỉ phép online
         </button>
         <button type="button" onclick="sendQuickChatPrompt('Giáo viên/Giám thị đăng nhập xem thống kê ở đâu?')"
                 class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 transition">
-          📊 Xem thống kê
+          Xem thống kê
         </button>
       </div>
 
@@ -1232,7 +1361,7 @@
       </div>
 
       <!-- Ô nhập tin nhắn & Micro nhận diện giọng nói -->
-      <form onsubmit="handleChatBoxSubmit(event)"class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-1.5">
+      <form id="chatInputForm" onsubmit="handleChatBoxSubmit(event)" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-1.5">
         <button type="button"id="btnVoiceChat"onclick="toggleChatVoiceInput()"title="Nhập câu hỏi bằng giọng nói"
                 class="w-9 h-9 shrink-0 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-300 flex items-center justify-center text-sm transition">
           <svg class="w-4 h-4"viewBox="0 0 24 24"fill="none"stroke="currentColor"stroke-width="2"stroke-linecap="round"stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12"y1="19"x2="12"y2="23"></line><line x1="8"y1="23"x2="16"y2="23"></line></svg>
@@ -1310,6 +1439,24 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- HỘP THOẠI CHỌN TIẾT BỎ TIẾT (CHỈ KHI CÓ MẶT) -->
+  <!-- ===================================================================== -->
+  <div id="boTietModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+      <h3 class="font-extrabold text-base text-slate-900">Ghi Nhận Bỏ Tiết</h3>
+      <p id="boTietStudentLabel" class="text-xs text-slate-600 font-semibold">--</p>
+      <p id="boTietSessionHint" class="text-[11px] text-purple-700 font-bold bg-purple-50 rounded-xl py-1.5 px-3">--</p>
+      <div id="boTietPeriodGrid" class="grid grid-cols-5 gap-2"></div>
+      <div class="flex items-center justify-center gap-2 pt-2">
+        <button type="button" onclick="clearBoTietSelection()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Xóa bỏ tiết</button>
+        <button type="button" onclick="confirmBoTietPeriods()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs">Xác nhận</button>
+      </div>
+      <button type="button" onclick="closeModal('boTietModal')" class="text-xs text-slate-400 hover:text-slate-700 font-semibold">Đóng</button>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
   <!-- MÃ XỬ LÝ LOGIC ỨNG DỤNG -->
   <!-- ===================================================================== -->
   <script>
@@ -1326,10 +1473,17 @@
       currentUser: null,
       attendance: {
         className:"",
+        session:"Sáng",
+        subject:"",
         students: [],
         statusMap: {},
+        serverBaselineMap: {},
         silentLogs: [],
         isEditMode: false,
+        editCount: 0,
+        maxEditsReached: false,
+        isHardLocked: false,
+        hasUnsavedEdits: false,
         rowIndex: null,
         subMode:"LIST"
       },
@@ -1359,6 +1513,8 @@
     const INIT_CACHE_STORAGE_KEY = "HTDD_INIT_DATA_CACHE_V1";
     const STUDENT_CACHE_STORAGE_KEY = "HTDD_STUDENT_LIST_CACHE_V1";
     const ATT_SHEET_CACHE_STORAGE_KEY = "HTDD_ATT_SHEET_CACHE_V1";
+    const ATT_DRAFT_STORAGE_KEY = "HTDD_ATT_DRAFT_V1";
+    const SILENT_QUEUE_STORAGE_KEY = "HTDD_SILENT_LOG_QUEUE_V1";
     const MONITOR_CACHE_STORAGE_KEY = "HTDD_MONITOR_CACHE_V1";
     const LEAVE_CACHE_STORAGE_KEY = "HTDD_LEAVE_CACHE_V1";
     const STATS_CACHE_STORAGE_KEY = "HTDD_STATS_CACHE_V1";
@@ -1477,13 +1633,177 @@
     }
 
     /* ---------------------------------------------------------------------
-     * TIỆN ÍCH ĐỊNH DẠNG THỜI GIAN CHUẨN DD/MM/YYYY - HH:MM:SS (TIẾNG VIỆT)
+     * LƯU NHÁP ĐIỂM DANH TỰ ĐỘNG TRÊN THIẾT BỊ (CHỐNG MẤT DỮ LIỆU KHI TẢI LẠI)
      * --------------------------------------------------------------------- */
+    function getAttendanceDraftKey(dateStr, session, className, subject) {
+      return `${dateStr || ""}_${session || ""}_${className || ""}_${subject || ""}`;
+    }
+
+    function readAllAttendanceDrafts() {
+      try {
+        const raw = localStorage.getItem(ATT_DRAFT_STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return {};
+        const todayStr = getTodayDateStrVN();
+        const cleaned = {};
+        Object.entries(parsed).forEach(([k, v]) => {
+          if (v && typeof v === "object" && v.dateStr === todayStr && v.statusMap) {
+            cleaned[k] = v;
+          }
+        });
+        if (Object.keys(cleaned).length !== Object.keys(parsed).length) {
+          localStorage.setItem(ATT_DRAFT_STORAGE_KEY, JSON.stringify(cleaned));
+        }
+        return cleaned;
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveAttendanceDraftToStorage() {
+      try {
+        const att = APP_STATE.attendance;
+        if (!att || !att.className || !att.hasUnsavedEdits) return;
+        const dateStr = getTodayDateStrVN();
+        const session = att.session || (document.getElementById("attSessionSelect") && document.getElementById("attSessionSelect").value) || "Sáng";
+        const subject = att.subject !== undefined ? att.subject : ((document.getElementById("attSubjectSelect") && document.getElementById("attSubjectSelect").value) || "");
+        const key = getAttendanceDraftKey(dateStr, session, att.className, subject);
+        const allDrafts = readAllAttendanceDrafts();
+        allDrafts[key] = {
+          ts: Date.now(),
+          dateStr,
+          session,
+          className: att.className,
+          subject,
+          statusMap: att.statusMap || {},
+          silentLogs: att.silentLogs || [],
+          isEditMode: Boolean(att.isEditMode),
+          editCount: Number(att.editCount || 0),
+          maxEditsReached: Boolean(att.maxEditsReached),
+          rowIndex: att.rowIndex || null
+        };
+        localStorage.setItem(ATT_DRAFT_STORAGE_KEY, JSON.stringify(allDrafts));
+        updateUnsavedDraftIndicator();
+      } catch (_) {}
+    }
+
+    function loadAttendanceDraftFromStorage(dateStr, session, className, subject) {
+      const allDrafts = readAllAttendanceDrafts();
+      const key = getAttendanceDraftKey(dateStr, session, className, subject);
+      return allDrafts[key] || null;
+    }
+
+    function clearAttendanceDraftFromStorage(dateStr, session, className, subject) {
+      try {
+        const allDrafts = readAllAttendanceDrafts();
+        const key = getAttendanceDraftKey(dateStr, session, className, subject);
+        if (allDrafts[key]) {
+          delete allDrafts[key];
+          localStorage.setItem(ATT_DRAFT_STORAGE_KEY, JSON.stringify(allDrafts));
+        }
+        updateUnsavedDraftIndicator();
+      } catch (_) {}
+    }
+
+    function updateUnsavedDraftIndicator() {
+      const banner = document.getElementById("unsavedDraftBanner");
+      const textEl = document.getElementById("unsavedDraftText");
+      if (!banner) return;
+      const att = APP_STATE.attendance || {};
+      if (!att.hasUnsavedEdits) {
+        banner.classList.add("hidden");
+        return;
+      }
+      const changedCount = Object.values(att.statusMap || {}).filter(
+        v => v && v.method && v.method !== "Mặc định" && v.method !== "Đã lưu"
+      ).length;
+      if (textEl) {
+        textEl.textContent = changedCount > 0
+          ? `Đang có ${changedCount} mục điểm danh nháp chưa bấm "Gửi Báo Cáo Điểm Danh" (đã tự động sao lưu trên máy).`
+          : `Đang có thay đổi điểm danh nháp chưa bấm "Gửi Báo Cáo Điểm Danh" (đã tự động sao lưu trên máy).`;
+      }
+      banner.classList.remove("hidden");
+    }
+
+    async function discardCurrentAttendanceDraft() {
+      const att = APP_STATE.attendance || {};
+      if (!att.className) return;
+      if (!confirm("Bạn có chắc muốn hủy các thay đổi nháp chưa gửi và tải lại dữ liệu gốc từ máy chủ?")) return;
+      const dateStr = getTodayDateStrVN();
+      const session = document.getElementById("attSessionSelect").value;
+      const subject = document.getElementById("attSubjectSelect").value;
+      clearAttendanceDraftFromStorage(dateStr, session, att.className, subject);
+      APP_STATE.attendance.hasUnsavedEdits = false;
+      APP_STATE.attendance.silentLogs = [];
+      const cacheKey = `${dateStr}_${session}_${att.className}_${subject}`;
+      delete APP_STATE.attendanceSheetCache[cacheKey];
+      writeJsonCacheBucket(ATT_SHEET_CACHE_STORAGE_KEY, APP_STATE.attendanceSheetCache, 30);
+      await loadAttendanceClassSheet();
+      showToast("Đã hủy bản nháp và đồng bộ lại dữ liệu từ máy chủ.", "info");
+    }
+
+    /* ---------------------------------------------------------------------
+     * TIỆN ÍCH ĐỊNH DẠNG THỜI GIAN CHUẨN MÚI GIỜ VIỆT NAM (UTC+7 / ASIA/HO_CHI_MINH)
+     * --------------------------------------------------------------------- */
+    function getVietnamDateParts(dateObj = new Date()) {
+      try {
+        const fmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          weekday: "short",
+          hour12: false
+        });
+        const parts = {};
+        fmt.formatToParts(dateObj).forEach(p => {
+          if (p.type !== "literal") parts[p.type] = p.value;
+        });
+        const wkMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+        const hourNum = parseInt(parts.hour, 10) % 24;
+        return {
+          year: parseInt(parts.year, 10),
+          month: parseInt(parts.month, 10),
+          day: parseInt(parts.day, 10),
+          dd: String(parts.day).padStart(2, "0"),
+          mm: String(parts.month).padStart(2, "0"),
+          yyyy: String(parts.year),
+          hh: String(hourNum).padStart(2, "0"),
+          min: String(parts.minute).padStart(2, "0"),
+          ss: String(parts.second).padStart(2, "0"),
+          hourNum,
+          minNum: parseInt(parts.minute, 10),
+          secNum: parseInt(parts.second, 10),
+          dayIdx: wkMap[parts.weekday] !== undefined ? wkMap[parts.weekday] : dateObj.getDay()
+        };
+      } catch (_) {
+        const vnMs = dateObj.getTime() + 7 * 3600000;
+        const d = new Date(vnMs);
+        return {
+          year: d.getUTCFullYear(),
+          month: d.getUTCMonth() + 1,
+          day: d.getUTCDate(),
+          dd: String(d.getUTCDate()).padStart(2, "0"),
+          mm: String(d.getUTCMonth() + 1).padStart(2, "0"),
+          yyyy: String(d.getUTCFullYear()),
+          hh: String(d.getUTCHours()).padStart(2, "0"),
+          min: String(d.getUTCMinutes()).padStart(2, "0"),
+          ss: String(d.getUTCSeconds()).padStart(2, "0"),
+          hourNum: d.getUTCHours(),
+          minNum: d.getUTCMinutes(),
+          secNum: d.getUTCSeconds(),
+          dayIdx: d.getUTCDay()
+        };
+      }
+    }
+
     function formatDateVN(dateObj = new Date()) {
-      const dd = String(dateObj.getDate()).padStart(2,"0");
-      const mm = String(dateObj.getMonth() + 1).padStart(2,"0");
-      const yyyy = dateObj.getFullYear();
-      return`${dd}/${mm}/${yyyy}`;
+      const p = getVietnamDateParts(dateObj);
+      return `${p.dd}/${p.mm}/${p.yyyy}`;
     }
 
     function getTodayDateStrVN() {
@@ -1492,28 +1812,33 @@
 
     function getTodayWeekdayKeyVN(dateObj = new Date()) {
       const dayKeys = ["CN","T2","T3","T4","T5","T6","T7"];
-      return dayKeys[dateObj.getDay()];
+      return dayKeys[getVietnamDateParts(dateObj).dayIdx];
     }
 
     function formatTimeVN(dateObj = new Date()) {
-      const hh = String(dateObj.getHours()).padStart(2,"0");
-      const min = String(dateObj.getMinutes()).padStart(2,"0");
-      const ss = String(dateObj.getSeconds()).padStart(2,"0");
-      return`${hh}:${min}:${ss}`;
+      const p = getVietnamDateParts(dateObj);
+      return `${p.hh}:${p.min}:${p.ss}`;
     }
 
     function formatDateTimeVN(dateObj = new Date()) {
-      return`${formatDateVN(dateObj)} - ${formatTimeVN(dateObj)}`;
+      return `${formatDateVN(dateObj)} - ${formatTimeVN(dateObj)}`;
     }
 
     function getDateForWeekdayInCurrentWeek(dayKey) {
       const offsetMap = { T2: 0, T3: 1, T4: 2, T5: 3, T6: 4, T7: 5, CN: 6 };
-      const now = new Date();
-      const jsDay = now.getDay(); // 0 = CN, 1 = T2 ... 6 = T7
+      const p = getVietnamDateParts(new Date());
+      const jsDay = p.dayIdx; // 0 = CN, 1 = T2 ... 6 = T7
       const diffToMonday = jsDay === 0 ? -6 : 1 - jsDay;
-      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
-      const target = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + (offsetMap[dayKey] ?? 0));
-      return formatDateVN(target);
+      const mondayUtc = new Date(Date.UTC(p.year, p.month - 1, p.day + diffToMonday));
+      const targetUtc = new Date(Date.UTC(
+        mondayUtc.getUTCFullYear(),
+        mondayUtc.getUTCMonth(),
+        mondayUtc.getUTCDate() + (offsetMap[dayKey] ?? 0)
+      ));
+      const dd = String(targetUtc.getUTCDate()).padStart(2, "0");
+      const mm = String(targetUtc.getUTCMonth() + 1).padStart(2, "0");
+      const yyyy = String(targetUtc.getUTCFullYear());
+      return `${dd}/${mm}/${yyyy}`;
     }
 
     function replaceStaleDatesWithToday(text, targetDateStr = getTodayDateStrVN()) {
@@ -1636,6 +1961,7 @@
         img.src = CHATBOT_AVATAR_URI;
       });
       initGasUrlFromEnvironment();
+      hydrateSilentLogQueue();
       setDefaultDates();
       updateConfigPlaceholders();
       syncChatPortalContext(false);
@@ -1646,6 +1972,17 @@
         refreshHeaderGateUI();
         refreshAttendanceTimeGateUI();
       }, 15000);
+    });
+
+    window.addEventListener("beforeunload", (e) => {
+      if (typeof flushSilentAttendanceLogs === "function" && SILENT_LOG_QUEUE.length > 0) {
+        flushSilentAttendanceLogs();
+      }
+      if ((APP_STATE.attendance && APP_STATE.attendance.hasUnsavedEdits) || SILENT_LOG_QUEUE.length > 0) {
+        saveAttendanceDraftToStorage();
+        e.preventDefault();
+        e.returnValue = "";
+      }
     });
 
     function initGasUrlFromEnvironment() {
@@ -2055,9 +2392,10 @@
       const init = APP_STATE.initData || {};
       const cfg = init.config || {};
       const now = new Date();
+      const vnParts = getVietnamDateParts(now);
       const dayKeys = ["CN","T2","T3","T4","T5","T6","T7"];
       const dayLabels = ["Chủ Nhật","Thứ 2","Thứ 3","Thứ 4","Thứ 5","Thứ 6","Thứ 7"];
-      const dayIdx = now.getDay();
+      const dayIdx = vnParts.dayIdx;
       const dayKey = dayKeys[dayIdx];
       const dayLabel = dayLabels[dayIdx];
 
@@ -2087,7 +2425,7 @@
         const endSec = parseTimeToSeconds(endFormatted);
 
         if (startSec !== null && endSec !== null) {
-          const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+          const nowSec = vnParts.hourNum * 3600 + vnParts.minNum * 60 + vnParts.secNum;
           const nowDateTimeStr = formatDateTimeVN(now);
           const timeWindowText = `${startTimeOnly} → ${endTimeOnly}`;
           if (nowSec< startSec || nowSec >endSec) {
@@ -2120,12 +2458,130 @@
       return { allowed: true, windowText:"Đang mở", timeWindowText:"", reason:""};
     }
 
+    function getAttendanceEditCountKey(dateStr, session, className, subject) {
+      return `HTDD_ATT_EDIT_COUNT_${dateStr}_${normalizeSearchText(session)}_${normalizeSearchText(className)}_${normalizeSearchText(subject || "GENERAL")}`;
+    }
+
+    function readLocalAttendanceEditCount(dateStr, session, className, subject) {
+      try {
+        const k = getAttendanceEditCountKey(dateStr, session, className, subject);
+        const v = Number(localStorage.getItem(k) || sessionStorage.getItem(k) || 0);
+        return Number.isFinite(v) ? v : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    function writeLocalAttendanceEditCount(dateStr, session, className, subject, count) {
+      try {
+        const k = getAttendanceEditCountKey(dateStr, session, className, subject);
+        localStorage.setItem(k, String(count));
+        sessionStorage.setItem(k, String(count));
+      } catch (_) {}
+    }
+
+    function clearLocalAttendanceEditCount(dateStr, session, className, subject) {
+      try {
+        const k = getAttendanceEditCountKey(dateStr, session, className, subject);
+        localStorage.removeItem(k);
+        sessionStorage.removeItem(k);
+      } catch (_) {}
+    }
+
+    function clearLocalOfficerLockForUser(u, className) {
+      if (!u) return;
+      u.officerLockedAfterAttendance = false;
+      try {
+        const lockKey = `HTDD_OFFICER_LOCKED_${getTodayDateStrVN()}_${normalizeSearchText(u.className || className)}_${normalizeSearchText(u.maHS || u.name)}`;
+        localStorage.removeItem(lockKey);
+        sessionStorage.removeItem(lockKey);
+      } catch (_) {}
+    }
+
+    function canCurrentUserRequestAttendanceEdit() {
+      const u = APP_STATE.currentUser;
+      if (!u) return false;
+      if (u.type === "GIAMTHI" || u.type === "ADMIN") return false;
+      if (u.type === "GVCN") return true;
+      if (u.type === "STUDENT" && u.isOfficer && !u.officerLockedAfterAttendance) return true;
+      return false;
+    }
+
+    function updateAttendanceEditBannerUI() {
+      const editBanner = document.getElementById("editModeBanner");
+      if (!editBanner) return;
+      const att = APP_STATE.attendance || {};
+      const editCount = Number(att.editCount || 0);
+      const isHardLocked = Boolean(att.isHardLocked);
+      const isEditMode = Boolean(att.isEditMode);
+      const maxEditsReached = Boolean(att.maxEditsReached);
+      const canEditRole = canCurrentUserRequestAttendanceEdit();
+
+      if (isHardLocked || !canEditRole) {
+        editBanner.innerHTML = "";
+        editBanner.classList.add("hidden");
+        return;
+      }
+
+      if (isEditMode && editCount === 1) {
+        editBanner.innerHTML = '<div class="mt-4 rounded-2xl bg-amber-50 border-2 border-amber-300 p-3.5 text-xs sm:text-sm text-amber-900 font-semibold"><strong>Đang mở chế độ chỉnh sửa (Còn 1 lần sửa duy nhất):</strong> Hãy cập nhật lại trạng thái rồi bấm <strong>Gửi Báo Cáo Điểm Danh</strong>. Sau khi lưu sẽ khóa vĩnh viễn.</div>';
+        editBanner.classList.remove("hidden");
+      } else if (!isEditMode && editCount === 1 && !maxEditsReached) {
+        editBanner.innerHTML = `
+          <div class="mt-4 rounded-2xl bg-slate-50 border-2 border-slate-300 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs sm:text-sm text-slate-800 font-semibold">
+              <strong>Đã lưu điểm danh và khóa tạm thời.</strong> Nếu cần điều chỉnh, bạn còn <strong>1 lần chỉnh sửa</strong> duy nhất.
+            </div>
+            <button type="button" onclick="enableAttendanceEditMode()"
+                    class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+              Chỉnh sửa điểm danh (Còn 1 lần)
+            </button>
+          </div>`;
+        editBanner.classList.remove("hidden");
+      } else {
+        editBanner.innerHTML = "";
+        editBanner.classList.add("hidden");
+      }
+    }
+
+    function enableAttendanceEditMode() {
+      if (!canCurrentUserRequestAttendanceEdit()) {
+        showToast("Tài khoản của bạn không có quyền chỉnh sửa điểm danh!", "error");
+        return;
+      }
+      const att = APP_STATE.attendance || {};
+      if (att.isHardLocked) {
+        showToast("Sổ điểm danh hôm nay đã khóa sổ, không thể chỉnh sửa!", "error");
+        return;
+      }
+      if (Number(att.editCount || 0) >= 2 || att.maxEditsReached) {
+        showToast("Bạn đã hết lượt chỉnh sửa cho ca/môn này!", "error");
+        return;
+      }
+      APP_STATE.attendance.isEditMode = true;
+      APP_STATE.attendance.userExplicitlyClickedEdit = true;
+      APP_STATE.attendance.isSessionLockedAfterSave = false;
+      APP_STATE.attendance.maxEditsReached = false;
+      updateAttendanceEditBannerUI();
+      refreshAttendanceTimeGateUI();
+      renderAttendanceStudentList();
+      showToast("Đã mở khóa để chỉnh sửa (còn 1 lần lưu duy nhất).", "info");
+    }
+
     function refreshAttendanceTimeGateUI() {
       const sessionEl = document.getElementById("attSessionSelect");
       const session = sessionEl ? sessionEl.value : ((APP_STATE.initData && APP_STATE.initData.session) ||"Sáng");
       const gate = evaluateAttendanceTimeGate(session);
+      const curUser = APP_STATE.currentUser;
+      const isGiamThiLockedAsGvcn = Boolean(curUser && curUser.type === "GIAMTHI");
+      const isAdminLockedAttendance = Boolean(curUser && curUser.type === "ADMIN");
+      const isOfficerLockedAfterAttendance = Boolean(curUser && curUser.type === "STUDENT" && curUser.isOfficer && curUser.officerLockedAfterAttendance);
+      const isLoadingSheet = Boolean(APP_STATE.attendance && APP_STATE.attendance.isLoadingSheet);
       const isHardLocked = Boolean(APP_STATE.attendance && APP_STATE.attendance.isHardLocked);
-      const canWrite = gate.allowed && !isHardLocked;
+      const isSessionLockedAfterSave = Boolean(APP_STATE.attendance && APP_STATE.attendance.isSessionLockedAfterSave);
+      const maxEditsReached = Boolean(APP_STATE.attendance && APP_STATE.attendance.maxEditsReached);
+      const isLockedAfterSubmitOrEditLimit = Boolean(isSessionLockedAfterSave || maxEditsReached);
+      const canWrite = gate.allowed && !isLoadingSheet && !isHardLocked && !isLockedAfterSubmitOrEditLimit && !isGiamThiLockedAsGvcn && !isAdminLockedAttendance && !isOfficerLockedAfterAttendance;
 
       const badge = document.getElementById("attTimeWindowBadge");
       const lockBox = document.getElementById("attTimeGateLockedBox");
@@ -2145,9 +2601,26 @@
       }
 
       if (lockBox && lockReason) {
-        if (isHardLocked) {
+        if (isGiamThiLockedAsGvcn) {
+          lockBox.classList.remove("hidden");
+          lockReason.textContent = "Chức năng điểm danh với vai trò Giáo viên chủ nhiệm (tài khoản Giám thị) ĐÃ KHÓA. Chỉ xem dữ liệu, không thể điểm danh hoặc chỉnh sửa.";
+        } else if (isAdminLockedAttendance) {
+          lockBox.classList.remove("hidden");
+          lockReason.textContent = "Quản trị hệ thống chỉ có quyền mở và khóa cổng điểm danh, không có quyền thực hiện điểm danh.";
+        } else if (isOfficerLockedAfterAttendance) {
+          lockBox.classList.remove("hidden");
+          lockReason.textContent = "Lớp đã hoàn tất điểm danh 1 lần duy nhất. Toàn bộ chức năng của cán sự lớp (Lớp trưởng, Lớp phó, Bí thư) đã bị khóa — không cho phép cập nhật hoặc ghi đè.";
+        } else if (isHardLocked) {
           lockBox.classList.remove("hidden");
           lockReason.textContent ="Sổ điểm danh ngày hôm nay đã được Giám thị / Quản trị viên KHÓA SỔ. Không thể chỉnh sửa thêm.";
+        } else if (maxEditsReached) {
+          lockBox.classList.remove("hidden");
+          lockReason.textContent ="Báo cáo điểm danh ca/môn này đã hoàn tất 1 lần duy nhất và đã KHÓA. Không cho phép cập nhật hoặc ghi đè.";
+        } else if (isSessionLockedAfterSave) {
+          lockBox.classList.remove("hidden");
+          lockReason.textContent = canCurrentUserRequestAttendanceEdit()
+            ? "Báo cáo điểm danh ca/môn này đã được lưu và KHÓA. Nếu cần sửa, hãy bấm nút 'Chỉnh sửa điểm danh (Còn 1 lần)' bên dưới."
+            : "Báo cáo điểm danh ca/môn này đã được lưu và KHÓA.";
         } else if (gate.allowed) {
           lockBox.classList.add("hidden");
         } else {
@@ -2161,9 +2634,19 @@
         stopAiScanner();
       }
 
-      if (submitBtn) submitBtn.disabled = !canWrite;
-      if (btnAllPresent) btnAllPresent.disabled = !canWrite;
-      if (btnAllVangKP) btnAllVangKP.disabled = !canWrite;
+      const hideWriteActions = Boolean(isGiamThiLockedAsGvcn || isAdminLockedAttendance || isOfficerLockedAfterAttendance);
+      if (submitBtn) {
+        submitBtn.disabled = !canWrite;
+        submitBtn.classList.toggle("hidden", hideWriteActions);
+      }
+      if (btnAllPresent) {
+        btnAllPresent.disabled = !canWrite;
+        btnAllPresent.classList.toggle("hidden", hideWriteActions);
+      }
+      if (btnAllVangKP) {
+        btnAllVangKP.disabled = !canWrite;
+        btnAllVangKP.classList.toggle("hidden", hideWriteActions);
+      }
 
       return { ...gate, canWrite };
     }
@@ -2182,14 +2665,11 @@
     }
 
     function isStudentOfficerRole(role) {
-      const r = String(role ||"").toLowerCase();
+      const r = String(role || "").toLowerCase();
       return (
         r.includes("lớp trưởng") ||
         r.includes("lớp phó") ||
-        r.includes("bí thư") ||
-        r.includes("tổ trưởng") ||
-        r.includes("cán sự") ||
-        r.includes("điểm danh")
+        r.includes("bí thư")
       );
     }
 
@@ -2432,6 +2912,15 @@
           return;
         }
 
+        const isOfficerStudent = isStudentOfficerRole(st.role);
+        let restoredOfficerLock = false;
+        if (isOfficerStudent) {
+          try {
+            const lockKey = `HTDD_OFFICER_LOCKED_${getTodayDateStrVN()}_${normalizeSearchText(className)}_${normalizeSearchText(st.maHS || st.name)}`;
+            restoredOfficerLock = (localStorage.getItem(lockKey) === "1" || sessionStorage.getItem(lockKey) === "1");
+          } catch (_) {}
+        }
+
         APP_STATE.currentUser = {
           type:"STUDENT",
           name: st.name,
@@ -2442,7 +2931,8 @@
           maHS: st.maHS ||"",
           isAdmin: false,
           isSupervisor: false,
-          isOfficer: isStudentOfficerRole(st.role),
+          isOfficer: isOfficerStudent,
+          officerLockedAfterAttendance: restoredOfficerLock,
           url:"",
           pin: pin
         };
@@ -2485,9 +2975,9 @@
           return;
         }
 
-        const isSup = isSupervisorRoleText(res.role);
+        const isSup = isSupervisorRoleText(res.role) || (APP_STATE.selectedLoginRole === "GIAMTHI" && !Boolean(res.isAdmin || isAdminRoleText(res.role)));
         const isAdmin = !isSup && Boolean(res.isAdmin || isAdminRoleText(res.role));
-        const type = isAdmin ?"ADMIN": (isSup ?"GIAMTHI":"GVCN");
+        const type = isAdmin ? "ADMIN" : (isSup ? "GIAMTHI" : "GVCN");
 
         APP_STATE.currentUser = {
           type: type,
@@ -2593,10 +3083,12 @@
 
       if (u.type ==="STUDENT") {
         if (u.isOfficer) {
-          tabs.push({ id:"ATTENDANCE", label:"Điểm Danh Lớp"});
+          tabs.push({ id:"ATTENDANCE", label: u.officerLockedAfterAttendance ? "Điểm Danh Lớp (Đã Khóa)" : "Điểm Danh Lớp"});
         }
-        tabs.push({ id:"LEAVE", label:"Gửi Đơn Xin Phép"});
-        tabs.push({ id:"STATS", label:"Lịch Sử Chuyên Cần"});
+        if (!(u.isOfficer && u.officerLockedAfterAttendance)) {
+          tabs.push({ id:"LEAVE", label:"Gửi Đơn Xin Phép"});
+          tabs.push({ id:"STATS", label:"Lịch Sử Chuyên Cần"});
+        }
       } else if (u.type ==="GVCN") {
         tabs.push({ id:"ATTENDANCE", label:"Điểm Danh Lớp"});
         tabs.push({ id:"LEAVE", label:"Duyệt Đơn Xin Phép"});
@@ -2604,12 +3096,12 @@
         tabs.push({ id:"OFFICERS", label:"Phân Công Cán Sự"});
       } else if (u.type ==="GIAMTHI") {
         tabs.push({ id:"MONITOR", label:"Tiến Độ Toàn Trường"});
+        tabs.push({ id:"ATTENDANCE", label:"Điểm Danh GVCN (Đã Khóa)"});
         tabs.push({ id:"LEAVE", label:"Duyệt Đơn Toàn Trường"});
         tabs.push({ id:"STATS", label:"Thống Kê Vi Phạm"});
       } else if (u.type ==="ADMIN") {
         tabs.push({ id:"MONITOR", label:"Tiến Độ Toàn Trường"});
         tabs.push({ id:"ADMIN", label:"Quản Trị Hệ Thống"});
-        tabs.push({ id:"ATTENDANCE", label:"Điểm Danh"});
         tabs.push({ id:"LEAVE", label:"Duyệt Đơn Xin Phép"});
         tabs.push({ id:"STATS", label:"Thống Kê Vi Phạm"});
       }
@@ -2628,9 +3120,15 @@
 
     function switchWorkspaceTab(tabId) {
       const curUser = APP_STATE.currentUser;
+      if (curUser && curUser.type === "STUDENT" && curUser.isOfficer && curUser.officerLockedAfterAttendance) {
+        tabId = "ATTENDANCE";
+      }
+      if (curUser && curUser.type === "ADMIN" && tabId === "ATTENDANCE") {
+        showToast("Quản trị hệ thống chỉ có quyền mở và khóa điểm danh, không có quyền điểm danh!", "warning");
+        tabId = "ADMIN";
+      }
       if (curUser && curUser.type === "GIAMTHI" && tabId === "ATTENDANCE") {
-        showToast("Giám thị không thực hiện điểm danh. Đã chuyển về Tiến Độ Toàn Trường.", "warning");
-        tabId = "MONITOR";
+        showToast("Chức năng điểm danh với vai trò Giáo viên chủ nhiệm đang ở trạng thái ĐÃ KHÓA.", "warning");
       }
       stopQrScanner();
       stopAiScanner();
@@ -2674,20 +3172,26 @@
     }
 
     function logoutUser() {
+      if (APP_STATE.attendance && APP_STATE.attendance.hasUnsavedEdits) {
+        if (!confirm("Bạn đang có dữ liệu điểm danh chưa bấm 'Gửi Báo Cáo Điểm Danh'. Bạn có chắc muốn đăng xuất? (Bản nháp vẫn được lưu tạm trên thiết bị này)")) {
+          return;
+        }
+        saveAttendanceDraftToStorage();
+      }
       stopChatVoiceInput();
       if (window.KhoaHocTTS && typeof window.KhoaHocTTS.stop === "function") window.KhoaHocTTS.stop();
       stopQrScanner();
       stopAiScanner();
-      if (silentLogFlushTimer) {
-        clearTimeout(silentLogFlushTimer);
-        silentLogFlushTimer = null;
+      if (SILENT_LOG_QUEUE.length > 0) {
+        flushSilentAttendanceLogs();
       }
-      SILENT_LOG_QUEUE.length = 0;
       APP_STATE.currentUser = null;
       APP_STATE.attendance.silentLogs = [];
       APP_STATE.attendance.statusMap = {};
+      APP_STATE.attendance.serverBaselineMap = {};
       APP_STATE.attendance.students = [];
       APP_STATE.attendance.hasUnsavedEdits = false;
+      updateUnsavedDraftIndicator();
       APP_STATE.attendanceSheetCache = {};
       APP_STATE.lastStatsRows = [];
       APP_STATE.isLoadingLoginStudents = false;
@@ -2702,6 +3206,48 @@
       document.getElementById("btnLogout").classList.add("hidden");
       document.getElementById("loginView").classList.remove("hidden");
       syncChatPortalContext();
+    }
+
+    async function refreshClassFaceDescriptorsSilently(className) {
+      if (!className) return;
+      try {
+        const res = await callGasApi("getClassDataRawStudents", className);
+        const freshStudents = (res && Array.isArray(res.students)) ? res.students : [];
+        if (freshStudents.length === 0) return;
+        APP_STATE.studentListCache[className] = freshStudents;
+        persistStudentListCache();
+        if (APP_STATE.attendance && APP_STATE.attendance.className === className) {
+          const descByKey = new Map();
+          freshStudents.forEach((s, idx) => {
+            const k = String(s.maHS || `${s.name}_${idx}`);
+            if (Array.isArray(s.faceDescriptor) && s.faceDescriptor.length >= 64) {
+              descByKey.set(k, s.faceDescriptor);
+            }
+          });
+          const updatedDescriptors = [];
+          APP_STATE.attendance.students.forEach((st, idx) => {
+            const k = String(st.maHS || `${st.name}_${idx}`);
+            if (descByKey.has(k)) {
+              st.faceDescriptor = descByKey.get(k);
+              st.hasFaceSample = true;
+            }
+            if (Array.isArray(st.faceDescriptor) && st.faceDescriptor.length >= 64) {
+              updatedDescriptors.push({
+                key: k,
+                maHS: String(st.maHS || ""),
+                name: st.name,
+                vector: new Float32Array(st.faceDescriptor)
+              });
+            }
+          });
+          APP_STATE.aiClassDescriptors = updatedDescriptors;
+          const badge = document.getElementById("aiVectorCountBadge");
+          if (badge) badge.textContent = `${updatedDescriptors.length} mẫu 128D`;
+          if (APP_STATE.attendance.subMode === "LIST") {
+            renderAttendanceStudentList();
+          }
+        }
+      } catch (_) {}
     }
 
     window.addEventListener("storage", (e) =>{
@@ -2719,7 +3265,11 @@
         } catch (_) {}
         const attPanel = document.getElementById("panelAttendance");
         if (attPanel && !attPanel.classList.contains("hidden") && APP_STATE.attendance && APP_STATE.attendance.className) {
-          loadAttendanceClassSheet();
+          if (APP_STATE.attendance.hasUnsavedEdits || APP_STATE.attendance.subMode === "AI" || APP_STATE.attendance.subMode === "QR") {
+            refreshClassFaceDescriptorsSilently(APP_STATE.attendance.className);
+          } else {
+            loadAttendanceClassSheet();
+          }
         }
       }
     });
@@ -2733,12 +3283,20 @@
       const allClasses = init.classes || [];
 
       const clsSelect = document.getElementById("attClassSelect");
-      if (u && u.type === "GIAMTHI") {
-        document.getElementById("attendanceStudentContainer").innerHTML =
-          '<div class="p-8 text-center text-sm text-amber-700 font-semibold">Vai trò Giám thị chỉ giám sát tiến độ, duyệt đơn và thống kê toàn trường, không thực hiện điểm danh.</div>';
-        const submitBtn = document.getElementById("btnSubmitAttendance");
-        if (submitBtn) submitBtn.disabled = true;
-        return;
+      const isGiamThiAsGvcn = Boolean(u && u.type === "GIAMTHI");
+      if (isGiamThiAsGvcn) {
+        if (!Array.isArray(allClasses) || allClasses.length === 0) {
+          clsSelect.innerHTML = '<option value="">Chưa có danh sách lớp</option>';
+          document.getElementById("attendanceStudentContainer").innerHTML =
+            '<div class="p-8 text-center text-sm text-amber-700 font-semibold">Chưa có danh sách lớp để xem ở vai trò Giáo viên chủ nhiệm.</div>';
+          const submitBtn = document.getElementById("btnSubmitAttendance");
+          if (submitBtn) submitBtn.disabled = true;
+          return;
+        }
+        const preferredCls = (u.assignedClass && allClasses.includes(u.assignedClass)) ? u.assignedClass : allClasses[0];
+        const prevSelected = clsSelect.value;
+        clsSelect.innerHTML = allClasses.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+        clsSelect.value = (prevSelected && allClasses.includes(prevSelected)) ? prevSelected : preferredCls;
       }
       if (u && u.type ==="STUDENT"&& !u.isOfficer) {
         clsSelect.innerHTML =`<option value="${escapeHtml(u.className ||"")}">${escapeHtml(u.className ||"Chưa có lớp")}</option>`;
@@ -2748,6 +3306,7 @@
         if (submitBtn) submitBtn.disabled = true;
         return;
       }
+
 
       let allowedClasses = allClasses;
 
@@ -2771,35 +3330,42 @@
       if (init.requireSubject) reqMark.classList.remove("hidden");
       else reqMark.classList.add("hidden");
 
-      const isGvcnOnlyList = Boolean(u && u.type === "GVCN");
+      const isGiamThiRole = Boolean(u && u.type === "GIAMTHI");
+      const isGvcnOnlyList = Boolean(u && (u.type === "GVCN" || u.type === "GIAMTHI"));
       const btnQr = document.getElementById("subModeBtn_QR");
       const btnAi = document.getElementById("subModeBtn_AI");
       const hintText = document.getElementById("attSubModeHintText");
       if (btnQr) btnQr.classList.toggle("hidden", isGvcnOnlyList);
       if (btnAi) btnAi.classList.toggle("hidden", isGvcnOnlyList);
       if (hintText) {
-        hintText.innerHTML = isGvcnOnlyList
-          ? 'Trạng thái mặc định:<strong class="text-rose-700">Vắng không phép</strong>• Giáo viên chủ nhiệm điểm danh trực tiếp trên danh sách lớp'
-          : 'Trạng thái mặc định:<strong class="text-rose-700">Vắng không phép</strong>• Quét thẻ QR hoặc khuôn mặt AI 128D để tự động ghi nhận<strong class="text-emerald-700">Có mặt</strong>';
+        hintText.innerHTML = isGiamThiRole
+          ? 'Chế độ xem <strong class="text-amber-700">Giáo viên chủ nhiệm</strong> (vai trò Giám thị): <strong class="text-rose-700">Đã khóa điểm danh & chỉnh sửa</strong>'
+          : (isGvcnOnlyList
+            ? 'Trạng thái mặc định:<strong class="text-rose-700">Vắng không phép</strong>• Giáo viên chủ nhiệm điểm danh trực tiếp trên danh sách lớp'
+            : 'Trạng thái mặc định:<strong class="text-rose-700">Vắng không phép</strong>• Quét thẻ QR hoặc khuôn mặt AI 128D để tự động ghi nhận<strong class="text-emerald-700">Có mặt</strong>');
       }
       if (isGvcnOnlyList && APP_STATE.attendance.subMode !== "LIST") {
         switchAttendanceSubMode("LIST");
       }
 
       populateAttendanceSubjects();
-      document.getElementById("footerReporterLabel").textContent =`${u.name} - ${normalizeSchoolLabels(u.role)}`;
+      document.getElementById("footerReporterLabel").textContent = isGiamThiRole
+        ? `${u.name} - Giáo viên chủ nhiệm (Giám thị • Đã khóa)`
+        : `${u.name} - ${normalizeSchoolLabels(u.role)}`;
+      APP_STATE.attendance.isLoadingSheet = true;
       refreshAttendanceTimeGateUI();
       loadAttendanceClassSheet();
     }
 
-    function populateAttendanceSubjects() {
+    function populateAttendanceSubjects(preserveCurrentValue = false) {
       const init = APP_STATE.initData || {};
       const cfg = init.config || {};
       const session = document.getElementById("attSessionSelect").value;
       const sessionKey = session ==="Chiều"?"Chieu":"Sang";
+      const sbjSelect = document.getElementById("attSubjectSelect");
+      const prevVal = preserveCurrentValue && sbjSelect ? sbjSelect.value : "";
 
-      const dayMap = ["CN","T2","T3","T4","T5","T6","T7"];
-      const todayKey = dayMap[new Date().getDay()];
+      const todayKey = getTodayWeekdayKeyVN(new Date());
 
       const rawStr =
         cfg[`${todayKey}_${sessionKey}_Subjects`] ||
@@ -2808,15 +3374,154 @@
 
       const subjects = rawStr ? rawStr.split(",").map(s =>s.trim()).filter(Boolean) : (init.subjectList || []);
 
-      const sbjSelect = document.getElementById("attSubjectSelect");
       sbjSelect.innerHTML ='<option value="">Chung / Đầu buổi</option>'+
         subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      if (preserveCurrentValue && prevVal && subjects.includes(prevVal)) {
+        sbjSelect.value = prevVal;
+      }
+    }
+
+    function onAttendanceClassChange() {
+      const clsEl = document.getElementById("attClassSelect");
+      const nextCls = clsEl ? clsEl.value : "";
+      const prevCls = APP_STATE.attendance ? APP_STATE.attendance.className : "";
+      if (APP_STATE.attendance && APP_STATE.attendance.hasUnsavedEdits && prevCls && nextCls !== prevCls) {
+        if (!confirm(`Lớp ${prevCls} đang có dữ liệu điểm danh chưa gửi báo cáo!\n\nBấm OK để chuyển sang lớp ${nextCls} (bản nháp của lớp ${prevCls} vẫn được lưu tạm trên thiết bị), hoặc Cancel để ở lại gửi báo cáo ngay.`)) {
+          clsEl.value = prevCls;
+          return;
+        }
+        saveAttendanceDraftToStorage();
+      }
+      loadAttendanceClassSheet();
     }
 
     function onAttendanceSessionOrSubjectChange() {
-      populateAttendanceSubjects();
+      const sessEl = document.getElementById("attSessionSelect");
+      const sbjEl = document.getElementById("attSubjectSelect");
+      const nextSess = sessEl ? sessEl.value : "Sáng";
+      const prevSess = APP_STATE.attendance ? (APP_STATE.attendance.session || nextSess) : nextSess;
+      const prevSubj = APP_STATE.attendance ? (APP_STATE.attendance.subject || "") : "";
+      const sessionChanged = nextSess !== prevSess;
+
+      if (APP_STATE.attendance && APP_STATE.attendance.hasUnsavedEdits) {
+        if (!confirm("Bạn đang có dữ liệu điểm danh chưa bấm 'Gửi Báo Cáo Điểm Danh'!\n\nBấm OK để chuyển ca/môn (dữ liệu nháp vẫn được tự động sao lưu trên máy), hoặc Cancel để ở lại gửi báo cáo ngay.")) {
+          if (sessEl) sessEl.value = prevSess;
+          if (!sessionChanged && sbjEl) sbjEl.value = prevSubj;
+          return;
+        }
+        saveAttendanceDraftToStorage();
+      }
+
+      if (sessionChanged) {
+        populateAttendanceSubjects(false);
+      } else {
+        populateAttendanceSubjects(true);
+      }
       refreshAttendanceTimeGateUI();
       loadAttendanceClassSheet();
+    }
+
+    function buildStatusMapFromSheetResponse(students, res, dateStr, session, className) {
+      const statusMap = {};
+      students.forEach((st, idx) => {
+        const key = st.maHS || `${st.name}_${idx}`;
+        statusMap[key] = {
+          status: "VANG_KP",
+          lateNote: "",
+          method: "Mặc định",
+          eventId: `${dateStr}_${session}_${className}_${key}`
+        };
+      });
+
+      const existingReport = (res && res.existingReport) || null;
+      const hasExistingReport = Boolean(existingReport && typeof existingReport === "object" && Object.keys(existingReport).length > 0);
+      const isEditMode = Boolean(
+        res && (
+          String(res.status || "").toUpperCase() === "LOCKED" ||
+          String(res.status || "").toUpperCase() === "SUBMITTED" ||
+          String(res.status || "").toUpperCase() === "DONE" ||
+          res.isLocked === true ||
+          res.locked === true ||
+          res.alreadySubmitted === true ||
+          res.submitted === true ||
+          res.hasSubmitted === true ||
+          res.daDiemDanh === true ||
+          Number(res.rowIndex || 0) > 0 ||
+          res.unlockedByAdmin === true ||
+          hasExistingReport
+        )
+      );
+
+      if (isEditMode && existingReport) {
+        const normName = (s) => String(s || "").trim().toLowerCase();
+        const vcpSet = new Set((existingReport.vangCoPhep || []).map(normName));
+        const vkpSet = new Set((existingReport.vangKhongPhep || []).map(normName));
+        const kdtSet = new Set((existingReport.khongDTNames || []).map(normName));
+        const btMap = new Map();
+        (existingReport.boTietNames || []).forEach(entry => {
+          const raw = String(entry || "").trim();
+          const m = raw.match(/^(.+?)\s*(?:\(\s*Tiết\s*([^)]+)\)|bỏ\s*tiết\s*(.+))$/i);
+          if (m) {
+            const pStr = (m[2] || m[3] || "").trim();
+            const periods = pStr ? pStr.split(/[,\s]+/).map(x => x.trim()).filter(Boolean) : [];
+            btMap.set(normName(m[1]), periods);
+          } else if (raw) {
+            btMap.set(normName(raw), []);
+          }
+        });
+        const treMap = new Map();
+        (existingReport.treNames || []).forEach(entry => {
+          const raw = String(entry || "").trim();
+          const m = raw.match(/^(.+?)\s+(?:trễ|\()\s*(.+?)\)?$/i);
+          if (m) {
+            treMap.set(normName(m[1]), m[2].trim());
+          } else {
+            treMap.set(normName(raw), "");
+          }
+        });
+
+        students.forEach((st, idx) => {
+          const key = st.maHS || `${st.name}_${idx}`;
+          const sNorm = normName(st.name);
+          let stCode = "PRESENT";
+          let lateNote = "";
+          let boTietPeriods = [];
+          let vpDongPhucDienThoai = false;
+          if (vcpSet.has(sNorm)) stCode = "VANG_CP";
+          else if (vkpSet.has(sNorm)) stCode = "VANG_KP";
+          else if (treMap.has(sNorm)) {
+            stCode = "TRE";
+            lateNote = treMap.get(sNorm) || "";
+          } else {
+            stCode = "PRESENT";
+            if (btMap.has(sNorm)) {
+              const parsedP = btMap.get(sNorm);
+              boTietPeriods = parsedP && parsedP.length > 0 ? parsedP : (session === "Chiều" ? ["6"] : ["1"]);
+            }
+            if (kdtSet.has(sNorm)) {
+              vpDongPhucDienThoai = true;
+            }
+          }
+          statusMap[key] = {
+            status: stCode,
+            lateNote,
+            boTietPeriods,
+            vpDongPhucDienThoai,
+            method: "Đã lưu",
+            eventId: `${dateStr}_${session}_${className}_${key}`
+          };
+        });
+      }
+
+      return statusMap;
+    }
+
+    function cloneStatusMapSnapshot(mapObj) {
+      const copy = {};
+      Object.entries(mapObj || {}).forEach(([k, v]) => {
+        copy[k] = v ? { ...v } : v;
+      });
+      return copy;
     }
 
     async function loadAttendanceClassSheet(options = {}) {
@@ -2839,91 +3544,183 @@
       const cacheKey = `${dateStr}_${session}_${className}_${subject}`;
       const cachedSheet = APP_STATE.attendanceSheetCache[cacheKey];
 
-      const applySheetResponse = (res) => {
+      const applySheetResponse = (res, opts = {}) => {
+        const allowDraftRestore = opts.allowDraftRestore !== false;
         const students = (res && res.students) || [];
-        const statusMap = {};
+        const statusMap = buildStatusMapFromSheetResponse(students, res, dateStr, session, className);
+        const serverBaselineMap = cloneStatusMapSnapshot(statusMap);
 
-        students.forEach((st, idx) =>{
-          const key = st.maHS ||`${st.name}_${idx}`;
-          statusMap[key] = {
-            status:"VANG_KP",
-            lateNote:"",
-            method:"Mặc định",
-            eventId:`${dateStr}_${session}_${className}_${key}`
-          };
-        });
-
-        const isEditMode = Boolean(res && res.status ==="LOCKED");
+        const unlockedByAdmin = Boolean(res && (res.unlockedByAdmin === true || res.reportStatus === "Mở lại điểm danh"));
+        const alreadySubmittedOnce = !unlockedByAdmin && Boolean(
+          res && (
+            String(res.status || "").toUpperCase() === "LOCKED" ||
+            String(res.status || "").toUpperCase() === "SUBMITTED" ||
+            String(res.status || "").toUpperCase() === "DONE" ||
+            res.isLocked === true ||
+            res.locked === true ||
+            res.alreadySubmitted === true ||
+            res.submitted === true ||
+            res.hasSubmitted === true ||
+            res.daDiemDanh === true ||
+            Number(res.rowIndex || 0) > 0 ||
+            Number(res.editCount || 0) >= 1 ||
+            (res.existingReport && typeof res.existingReport === "object" && Object.keys(res.existingReport).length > 0)
+          )
+        );
+        const serverEditCount = Number((res && res.editCount) || 0);
+        const curUserForEdit = APP_STATE.currentUser;
+        if (!alreadySubmittedOnce) {
+          // Dữ liệu trên Google Sheet chưa có hoặc đã bị xóa -> mở khóa lại hoàn toàn
+          clearLocalAttendanceEditCount(dateStr, session, className, subject);
+          if (curUserForEdit && curUserForEdit.type === "STUDENT" && curUserForEdit.isOfficer && curUserForEdit.officerLockedAfterAttendance) {
+            clearLocalOfficerLockForUser(curUserForEdit, className);
+            const tabEl = document.getElementById("wsTab_ATTENDANCE");
+            if (tabEl) tabEl.textContent = "Điểm Danh Lớp";
+          }
+        }
+        const localEditCount = alreadySubmittedOnce ? readLocalAttendanceEditCount(dateStr, session, className, subject) : 0;
+        const editCount = alreadySubmittedOnce ? Math.max(1, serverEditCount, localEditCount) : 0;
         const isHardLocked = Boolean(res && res.isHardLocked);
-        const existingReport = (res && res.existingReport) || null;
+        if (alreadySubmittedOnce && editCount >= 2 && curUserForEdit && curUserForEdit.type === "STUDENT" && curUserForEdit.isOfficer) {
+          curUserForEdit.officerLockedAfterAttendance = true;
+        }
+        const canRoleEditOnce = Boolean(
+          curUserForEdit && (
+            curUserForEdit.type === "GVCN" ||
+            (curUserForEdit.type === "STUDENT" && curUserForEdit.isOfficer && !curUserForEdit.officerLockedAfterAttendance)
+          )
+        );
+        const maxEditsReached = alreadySubmittedOnce && (!canRoleEditOnce || editCount >= 2);
+        const isEditMode = false;
+        const isSessionLockedAfterSave = alreadySubmittedOnce;
+        let restoredCount = 0;
+        let restoredLogs = [];
+        let hasUnsavedEdits = false;
 
-        if (isEditMode && existingReport) {
-          const normName = (s) =>String(s ||"").trim().toLowerCase();
-          const vcpSet = new Set((existingReport.vangCoPhep || []).map(normName));
-          const vkpSet = new Set((existingReport.vangKhongPhep || []).map(normName));
-          const btSet = new Set((existingReport.boTietNames || []).map(normName));
-          const kdtSet = new Set((existingReport.khongDTNames || []).map(normName));
-          const treMap = new Map();
-          (existingReport.treNames || []).forEach(entry =>{
-            const raw = String(entry ||"").trim();
-            const m = raw.match(/^(.+?)\s+(?:trễ|\()\s*(.+?)\)?$/i);
-            if (m) {
-              treMap.set(normName(m[1]), m[2].trim());
+        if (alreadySubmittedOnce || isHardLocked) {
+          clearAttendanceDraftFromStorage(dateStr, session, className, subject);
+        }
+
+        if (allowDraftRestore && !isHardLocked && !isSessionLockedAfterSave && !maxEditsReached) {
+          const savedDraft = loadAttendanceDraftFromStorage(dateStr, session, className, subject);
+          if (savedDraft && savedDraft.statusMap) {
+            Object.entries(savedDraft.statusMap).forEach(([k, draftItem]) => {
+              if (!statusMap[k] || !draftItem) return;
+              const isEdited = (draftItem.method && draftItem.method !== "Mặc định" && draftItem.method !== "Đã lưu") ||
+                draftItem.status !== statusMap[k].status ||
+                (draftItem.lateNote || "") !== (statusMap[k].lateNote || "") ||
+                (Array.isArray(draftItem.boTietPeriods) && draftItem.boTietPeriods.length > 0) ||
+                Boolean(draftItem.vpDongPhucDienThoai);
+              if (isEdited) {
+                statusMap[k] = {
+                  ...statusMap[k],
+                  status: draftItem.status,
+                  lateNote: draftItem.lateNote || "",
+                  boTietPeriods: Array.isArray(draftItem.boTietPeriods) ? draftItem.boTietPeriods : [],
+                  vpDongPhucDienThoai: Boolean(draftItem.vpDongPhucDienThoai),
+                  method: draftItem.method || "Nháp",
+                  eventId: draftItem.eventId || statusMap[k].eventId
+                };
+                restoredCount++;
+              }
+            });
+            if (restoredCount > 0) {
+              hasUnsavedEdits = true;
+              restoredLogs = Array.isArray(savedDraft.silentLogs) ? savedDraft.silentLogs : [];
             } else {
-              treMap.set(normName(raw),"");
+              clearAttendanceDraftFromStorage(dateStr, session, className, subject);
             }
-          });
-
-          students.forEach((st, idx) =>{
-            const key = st.maHS ||`${st.name}_${idx}`;
-            const sNorm = normName(st.name);
-            let stCode ="PRESENT";
-            let lateNote ="";
-            if (vcpSet.has(sNorm)) stCode ="VANG_CP";
-            else if (vkpSet.has(sNorm)) stCode ="VANG_KP";
-            else if (btSet.has(sNorm)) stCode ="BO_TIET";
-            else if (kdtSet.has(sNorm)) stCode ="KHONG_DT";
-            else if (treMap.has(sNorm)) {
-              stCode ="TRE";
-              lateNote = treMap.get(sNorm) ||"";
-            }
-            statusMap[key] = {
-              status: stCode,
-              lateNote,
-              method:"Đã lưu",
-              eventId:`${dateStr}_${session}_${className}_${key}`
-            };
-          });
+          }
         }
 
         APP_STATE.attendance = {
           className,
+          session,
+          subject,
           students,
           statusMap,
-          silentLogs: [],
+          serverBaselineMap,
+          silentLogs: restoredLogs,
+          isLoadingSheet: false,
           isEditMode,
+          userExplicitlyClickedEdit: false,
+          editCount,
+          maxEditsReached,
           isHardLocked,
-          hasUnsavedEdits: false,
+          isSessionLockedAfterSave,
+          hasUnsavedEdits,
           rowIndex: (res && res.rowIndex) || null,
-          subMode: APP_STATE.attendance.subMode ||"LIST"
+          subMode: APP_STATE.attendance.subMode || "LIST"
         };
 
-        const editBanner = document.getElementById("editModeBanner");
-        if (isEditMode && !isHardLocked) editBanner.classList.remove("hidden");
-        else editBanner.classList.add("hidden");
+        updateAttendanceEditBannerUI();
 
+        updateUnsavedDraftIndicator();
         updateAttendanceSummary();
         renderAttendanceStudentList();
         refreshAttendanceTimeGateUI();
+
+        if (restoredCount > 0 && !silent) {
+          showToast(`Đã tự động khôi phục ${restoredCount} mục điểm danh nháp chưa gửi!`, "info");
+        }
       };
 
       if (!silent && cachedSheet) {
-        applySheetResponse(cachedSheet);
+        applySheetResponse(cachedSheet, { allowDraftRestore: true });
         callGasApi("getClassData", className, session, dateStr, subject).then(res => {
           APP_STATE.attendanceSheetCache[cacheKey] = res;
           writeJsonCacheBucket(ATT_SHEET_CACHE_STORAGE_KEY, APP_STATE.attendanceSheetCache, 30);
-          if (isStillActiveSelection() && !APP_STATE.attendance.hasUnsavedEdits) {
-            applySheetResponse(res);
+          if (!isStillActiveSelection()) return;
+          if (!APP_STATE.attendance.hasUnsavedEdits) {
+            applySheetResponse(res, { allowDraftRestore: false });
+          } else {
+            // Cập nhật baseline máy chủ và gộp âm thầm các lượt quét từ thiết bị khác mà không làm mất thay đổi cục bộ
+            const freshServerMap = buildStatusMapFromSheetResponse(
+              (res && res.students) || APP_STATE.attendance.students,
+              res,
+              dateStr,
+              session,
+              className
+            );
+            const oldBaseline = APP_STATE.attendance.serverBaselineMap || {};
+            let mergedOtherDevice = 0;
+            Object.entries(freshServerMap).forEach(([k, srvItem]) => {
+              const localItem = APP_STATE.attendance.statusMap[k];
+              const baseItem = oldBaseline[k];
+              if (!localItem || !srvItem) return;
+              const localTouched = (localItem.method && localItem.method !== "Mặc định" && localItem.method !== "Đã lưu") ||
+                (baseItem && (localItem.status !== baseItem.status || (localItem.lateNote || "") !== (baseItem.lateNote || "")));
+              const serverChanged = baseItem && (srvItem.status !== baseItem.status || (srvItem.lateNote || "") !== (baseItem.lateNote || ""));
+              if (!localTouched && serverChanged) {
+                APP_STATE.attendance.statusMap[k] = { ...srvItem, method: "Đồng bộ thiết bị khác" };
+                mergedOtherDevice++;
+              }
+            });
+            APP_STATE.attendance.serverBaselineMap = cloneStatusMapSnapshot(freshServerMap);
+            const bgSubmitted = Boolean(
+              res && (
+                String(res.status || "").toUpperCase() === "LOCKED" ||
+                String(res.status || "").toUpperCase() === "SUBMITTED" ||
+                String(res.status || "").toUpperCase() === "DONE" ||
+                res.isLocked === true ||
+                res.locked === true ||
+                res.alreadySubmitted === true ||
+                res.submitted === true ||
+                res.hasSubmitted === true ||
+                res.daDiemDanh === true ||
+                Number(res.rowIndex || 0) > 0 ||
+                Number(res.editCount || 0) >= 1 ||
+                (res.existingReport && typeof res.existingReport === "object" && Object.keys(res.existingReport).length > 0)
+              )
+            );
+            if (bgSubmitted && !APP_STATE.attendance.userExplicitlyClickedEdit) {
+              applySheetResponse(res, { allowDraftRestore: false });
+              return;
+            }
+            if (mergedOtherDevice > 0) {
+              updateAttendanceSummary();
+              renderAttendanceStudentList();
+            }
           }
         }).catch(() => {});
         return;
@@ -2940,7 +3737,7 @@
         APP_STATE.attendanceSheetCache[cacheKey] = res;
         writeJsonCacheBucket(ATT_SHEET_CACHE_STORAGE_KEY, APP_STATE.attendanceSheetCache, 30);
         if (isStillActiveSelection()) {
-          applySheetResponse(res);
+          applySheetResponse(res, { allowDraftRestore: !silent });
         }
       } catch (err) {
         if (!silent && isStillActiveSelection()) showToast(err.message,"error");
@@ -2951,7 +3748,11 @@ function renderAttendanceStudentList() {
       const container = document.getElementById("attendanceStudentContainer");
       const query = document.getElementById("attSearchInput").value.trim().toLowerCase();
       const filterStatus = document.getElementById("attFilterStatus").value;
-      const { students, statusMap } = APP_STATE.attendance;
+      const { students, statusMap, isHardLocked, isSessionLockedAfterSave, maxEditsReached } = APP_STATE.attendance;
+      const isGiamThiLockedAsGvcn = Boolean(APP_STATE.currentUser && APP_STATE.currentUser.type === "GIAMTHI");
+      const isAdminLockedAttendance = Boolean(APP_STATE.currentUser && APP_STATE.currentUser.type === "ADMIN");
+      const isOfficerLockedAfterAttendance = Boolean(APP_STATE.currentUser && APP_STATE.currentUser.type === "STUDENT" && APP_STATE.currentUser.isOfficer && APP_STATE.currentUser.officerLockedAfterAttendance);
+      const isReadOnlyLocked = Boolean(isHardLocked || isSessionLockedAfterSave || maxEditsReached || isGiamThiLockedAsGvcn || isAdminLockedAttendance || isOfficerLockedAfterAttendance);
 
       if (!students || students.length === 0) {
         container.innerHTML ='<div class="p-8 text-center text-sm text-slate-400">Lớp chưa có dữ liệu học sinh.</div>';
@@ -2966,6 +3767,8 @@ function renderAttendanceStudentList() {
         if (filterStatus ==="ALL") return true;
         if (filterStatus ==="PRESENT") return cur.status ==="PRESENT";
         if (filterStatus ==="ABSENT_OR_LATE") return cur.status !=="PRESENT";
+        if (filterStatus ==="BO_TIET") return (Array.isArray(cur.boTietPeriods) && cur.boTietPeriods.length > 0) || cur.status === "BO_TIET";
+        if (filterStatus ==="KHONG_DT") return Boolean(cur.vpDongPhucDienThoai) || cur.status === "KHONG_DT";
         return cur.status === filterStatus;
       });
 
@@ -2980,9 +3783,10 @@ function renderAttendanceStudentList() {
         const cur = statusMap[key] || { status:"VANG_KP", lateNote:"", method:"Mặc định"};
 
         const btnClass = (targetStatus, activeColors) =>{
+          const lockCls = isReadOnlyLocked ? " opacity-60 cursor-not-allowed pointer-events-none" : "";
           return cur.status === targetStatus
-            ?`${activeColors} font-bold shadow-sm`
-            :"bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium";
+            ?`${activeColors} font-bold shadow-sm${lockCls}`
+            :`bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium${lockCls}`;
         };
 
         const methodBadge = (cur.method ==="QR"|| cur.method ==="AI")
@@ -2990,6 +3794,18 @@ function renderAttendanceStudentList() {
           :"";
 
         const lateLabel = cur.status ==="TRE"&& cur.lateNote ?`- ${cur.lateNote}`:"";
+        const isPresent = cur.status === "PRESENT";
+        const btPeriods = Array.isArray(cur.boTietPeriods) ? cur.boTietPeriods : [];
+        const hasBoTiet = isPresent && btPeriods.length > 0;
+        const hasVpDpDt = isPresent && Boolean(cur.vpDongPhucDienThoai);
+        const subDisabled = Boolean(isReadOnlyLocked || !isPresent);
+        const btBtnClass = hasBoTiet
+          ? ("bg-purple-600 text-white font-bold shadow-sm" + (subDisabled ? " opacity-60 cursor-not-allowed pointer-events-none" : ""))
+          : ("bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium" + (subDisabled ? " opacity-40 cursor-not-allowed pointer-events-none" : ""));
+        const vpBtnClass = hasVpDpDt
+          ? ("bg-slate-800 text-white font-bold shadow-sm" + (subDisabled ? " opacity-60 cursor-not-allowed pointer-events-none" : ""))
+          : ("bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium" + (subDisabled ? " opacity-40 cursor-not-allowed pointer-events-none" : ""));
+        const btLabel = hasBoTiet ? `Bỏ tiết (${btPeriods.join(",")})` : "Bỏ tiết";
 
         return`
           <div class="p-3 sm:px-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
@@ -3012,29 +3828,31 @@ function renderAttendanceStudentList() {
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button"onclick="setStudentStatus('${escapeAttr(key)}','PRESENT')"
+              <button type="button" ${isReadOnlyLocked ? 'disabled aria-disabled="true"' : ''} onclick="setStudentStatus('${escapeAttr(key)}','PRESENT')"
                       class="status-pill px-2.5 py-1.5 rounded-lg text-xs ${btnClass('PRESENT','bg-emerald-600 text-white')}">
                 Có mặt
               </button>
-              <button type="button"onclick="setStudentStatus('${escapeAttr(key)}','VANG_CP')"
+              <button type="button" ${isReadOnlyLocked ? 'disabled aria-disabled="true"' : ''} onclick="setStudentStatus('${escapeAttr(key)}','VANG_CP')"
                       class="status-pill px-2.5 py-1.5 rounded-lg text-xs ${btnClass('VANG_CP','bg-blue-600 text-white')}">
                 Vắng CP
               </button>
-              <button type="button"onclick="setStudentStatus('${escapeAttr(key)}','VANG_KP')"
+              <button type="button" ${isReadOnlyLocked ? 'disabled aria-disabled="true"' : ''} onclick="setStudentStatus('${escapeAttr(key)}','VANG_KP')"
                       class="status-pill px-2.5 py-1.5 rounded-lg text-xs ${btnClass('VANG_KP','bg-rose-600 text-white')}">
                 Vắng KP
               </button>
-              <button type="button"onclick="promptLateStatus('${escapeAttr(key)}')"
+              <button type="button" ${isReadOnlyLocked ? 'disabled aria-disabled="true"' : ''} onclick="promptLateStatus('${escapeAttr(key)}')"
                       class="status-pill px-2.5 py-1.5 rounded-lg text-xs ${btnClass('TRE','bg-amber-500 text-white')}">
                 Đi trễ${escapeHtml(lateLabel)}
               </button>
-              <button type="button"onclick="setStudentStatus('${escapeAttr(key)}','BO_TIET')"
-                      class="status-pill px-2.5 py-1.5 rounded-lg text-xs ${btnClass('BO_TIET','bg-purple-600 text-white')}">
-                Bỏ tiết
+              <button type="button" ${subDisabled ? 'disabled aria-disabled="true"' : ''} onclick="promptBoTietPeriods('${escapeAttr(key)}')"
+                      title="${isPresent ? 'Chọn tiết bỏ (Sáng: 1-5, Chiều: 6-9)' : 'Chỉ chọn được khi học sinh Có mặt'}"
+                      class="status-pill px-2.5 py-1.5 rounded-lg text-xs ${btBtnClass}">
+                ${escapeHtml(btLabel)}
               </button>
-              <button type="button"onclick="setStudentStatus('${escapeAttr(key)}','KHONG_DT')"
-                      class="status-pill px-2.5 py-1.5 rounded-lg text-xs ${btnClass('KHONG_DT','bg-slate-800 text-white')}">
-                Không ĐT/ĐP
+              <button type="button" ${subDisabled ? 'disabled aria-disabled="true"' : ''} onclick="toggleStudentVpDpDt('${escapeAttr(key)}')"
+                      title="${isPresent ? 'Đánh dấu vi phạm đồng phục / điện thoại' : 'Chỉ chọn được khi học sinh Có mặt'}"
+                      class="status-pill px-2.5 py-1.5 rounded-lg text-xs ${vpBtnClass}">
+                Vi phạm ĐP/ĐT
               </button>
             </div>
           </div>
@@ -3043,6 +3861,19 @@ function renderAttendanceStudentList() {
     }
 
     function setStudentStatus(key, status, method ="Thủ công", lateNote ="") {
+      const curU = APP_STATE.currentUser;
+      if (curU && curU.type === "GIAMTHI") {
+        showToast("Tài khoản Giám thị ở vai trò Giáo viên chủ nhiệm đã khóa điểm danh, chỉ được xem!", "error");
+        return;
+      }
+      if (curU && curU.type === "ADMIN") {
+        showToast("Quản trị hệ thống chỉ có quyền mở và khóa điểm danh, không có quyền điểm danh!", "error");
+        return;
+      }
+      if (curU && curU.type === "STUDENT" && curU.isOfficer && curU.officerLockedAfterAttendance) {
+        showToast("Cán sự lớp đã hoàn tất điểm danh 1 lần duy nhất và đã bị khóa!", "error");
+        return;
+      }
       const gate = refreshAttendanceTimeGateUI();
       if (!gate.canWrite) {
         showToast(
@@ -3057,10 +3888,13 @@ function renderAttendanceStudentList() {
       const session = document.getElementById("attSessionSelect").value;
       const dateStr = getTodayDateStrVN();
 
+      const prevEntry = APP_STATE.attendance.statusMap[key] || {};
       const eventId =`${dateStr}_${session}_${APP_STATE.attendance.className}_${key}`;
       APP_STATE.attendance.statusMap[key] = {
         status,
         lateNote,
+        boTietPeriods: status === "PRESENT" ? (Array.isArray(prevEntry.boTietPeriods) ? prevEntry.boTietPeriods : []) : [],
+        vpDongPhucDienThoai: status === "PRESENT" ? Boolean(prevEntry.vpDongPhucDienThoai) : false,
         method,
         eventId
       };
@@ -3072,11 +3906,136 @@ function renderAttendanceStudentList() {
         );
       }
 
+      saveAttendanceDraftToStorage();
+      updateAttendanceSummary();
+      renderAttendanceStudentList();
+    }
+
+
+    function promptBoTietPeriods(key) {
+      const curU = APP_STATE.currentUser;
+      if (curU && curU.type === "GIAMTHI") {
+        showToast("Tài khoản Giám thị ở vai trò Giáo viên chủ nhiệm đã khóa điểm danh, chỉ được xem!", "error");
+        return;
+      }
+      if (curU && curU.type === "ADMIN") {
+        showToast("Quản trị hệ thống chỉ có quyền mở và khóa điểm danh, không có quyền điểm danh!", "error");
+        return;
+      }
+      const gate = refreshAttendanceTimeGateUI();
+      if (!gate.canWrite) {
+        showToast("Không thể chỉnh sửa trạng thái lúc này!", "error");
+        return;
+      }
+      const cur = APP_STATE.attendance.statusMap[key];
+      if (!cur || cur.status !== "PRESENT") {
+        showToast("Học sinh phải ở trạng thái Có mặt mới có thể ghi nhận Bỏ tiết!", "warning");
+        return;
+      }
+      APP_STATE.pendingBoTietKey = key;
+      const idx = APP_STATE.attendance.students.findIndex((s, i) => (s.maHS || `${s.name}_${i}`) === key);
+      const st = idx >= 0 ? APP_STATE.attendance.students[idx] : null;
+      document.getElementById("boTietStudentLabel").textContent = st ? `Học sinh: ${st.name}` : "";
+      const session = document.getElementById("attSessionSelect").value;
+      const periods = session === "Chiều" ? ["6", "7", "8", "9"] : ["1", "2", "3", "4", "5"];
+      document.getElementById("boTietSessionHint").textContent = session === "Chiều"
+        ? "Buổi Chiều: chọn tiết bỏ (6, 7, 8, 9)"
+        : "Buổi Sáng: chọn tiết bỏ (1, 2, 3, 4, 5)";
+      const selectedSet = new Set(Array.isArray(cur.boTietPeriods) ? cur.boTietPeriods.map(String) : []);
+      APP_STATE.pendingBoTietSelected = Array.from(selectedSet);
+      const grid = document.getElementById("boTietPeriodGrid");
+      grid.className = periods.length === 4 ? "grid grid-cols-4 gap-2" : "grid grid-cols-5 gap-2";
+      grid.innerHTML = periods.map(p => {
+        const active = selectedSet.has(p);
+        return `<button type="button" data-period="${p}" onclick="toggleBoTietPeriodChip('${p}', this)"
+          class="py-2 rounded-xl border text-xs font-bold transition ${active ? 'bg-purple-600 text-white border-purple-700 shadow-sm' : 'bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-300'}">
+          Tiết ${p}
+        </button>`;
+      }).join("");
+      openModal("boTietModal");
+    }
+
+    function toggleBoTietPeriodChip(p, btnEl) {
+      const list = APP_STATE.pendingBoTietSelected || [];
+      const idx = list.indexOf(p);
+      if (idx >= 0) {
+        list.splice(idx, 1);
+        btnEl.className = "py-2 rounded-xl border text-xs font-bold transition bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-300";
+      } else {
+        list.push(p);
+        btnEl.className = "py-2 rounded-xl border text-xs font-bold transition bg-purple-600 text-white border-purple-700 shadow-sm";
+      }
+      APP_STATE.pendingBoTietSelected = list;
+    }
+
+    function clearBoTietSelection() {
+      const key = APP_STATE.pendingBoTietKey;
+      if (key && APP_STATE.attendance.statusMap[key]) {
+        APP_STATE.attendance.statusMap[key].boTietPeriods = [];
+        APP_STATE.attendance.hasUnsavedEdits = true;
+        saveAttendanceDraftToStorage();
+        updateAttendanceSummary();
+        renderAttendanceStudentList();
+      }
+      APP_STATE.pendingBoTietKey = null;
+      closeModal("boTietModal");
+    }
+
+    function confirmBoTietPeriods() {
+      const key = APP_STATE.pendingBoTietKey;
+      if (key && APP_STATE.attendance.statusMap[key]) {
+        const sorted = (APP_STATE.pendingBoTietSelected || []).slice().sort((a, b) => Number(a) - Number(b));
+        APP_STATE.attendance.statusMap[key].boTietPeriods = sorted;
+        APP_STATE.attendance.hasUnsavedEdits = true;
+        saveAttendanceDraftToStorage();
+        updateAttendanceSummary();
+        renderAttendanceStudentList();
+      }
+      APP_STATE.pendingBoTietKey = null;
+      closeModal("boTietModal");
+    }
+
+    function toggleStudentVpDpDt(key) {
+      const curU = APP_STATE.currentUser;
+      if (curU && curU.type === "GIAMTHI") {
+        showToast("Tài khoản Giám thị ở vai trò Giáo viên chủ nhiệm đã khóa điểm danh, chỉ được xem!", "error");
+        return;
+      }
+      if (curU && curU.type === "ADMIN") {
+        showToast("Quản trị hệ thống chỉ có quyền mở và khóa điểm danh, không có quyền điểm danh!", "error");
+        return;
+      }
+      const gate = refreshAttendanceTimeGateUI();
+      if (!gate.canWrite) {
+        showToast("Không thể chỉnh sửa trạng thái lúc này!", "error");
+        return;
+      }
+      const cur = APP_STATE.attendance.statusMap[key];
+      if (!cur || cur.status !== "PRESENT") {
+        showToast("Học sinh phải ở trạng thái Có mặt mới có thể ghi nhận Vi phạm đồng phục/điện thoại!", "warning");
+        return;
+      }
+      cur.vpDongPhucDienThoai = !Boolean(cur.vpDongPhucDienThoai);
+      APP_STATE.attendance.hasUnsavedEdits = true;
+      saveAttendanceDraftToStorage();
       updateAttendanceSummary();
       renderAttendanceStudentList();
     }
 
     function promptLateStatus(key) {
+      const curU = APP_STATE.currentUser;
+      if (curU && curU.type === "GIAMTHI") {
+        showToast("Tài khoản Giám thị ở vai trò Giáo viên chủ nhiệm đã khóa điểm danh, chỉ được xem!", "error");
+        return;
+      }
+      if (curU && curU.type === "ADMIN") {
+        showToast("Quản trị hệ thống chỉ có quyền mở và khóa điểm danh, không có quyền điểm danh!", "error");
+        return;
+      }
+      if (curU && curU.type === "STUDENT" && curU.isOfficer && curU.officerLockedAfterAttendance) {
+        showToast("Cán sự lớp đã hoàn tất điểm danh 1 lần duy nhất và đã bị khóa!", "error");
+        return;
+      }
       const gate = refreshAttendanceTimeGateUI();
       if (!gate.canWrite) {
         showToast(
@@ -3103,6 +4062,19 @@ function renderAttendanceStudentList() {
     }
 
     function markAllPresent() {
+      const curU = APP_STATE.currentUser;
+      if (curU && curU.type === "GIAMTHI") {
+        showToast("Tài khoản Giám thị ở vai trò Giáo viên chủ nhiệm đã khóa điểm danh, chỉ được xem!", "error");
+        return;
+      }
+      if (curU && curU.type === "ADMIN") {
+        showToast("Quản trị hệ thống chỉ có quyền mở và khóa điểm danh, không có quyền điểm danh!", "error");
+        return;
+      }
+      if (curU && curU.type === "STUDENT" && curU.isOfficer && curU.officerLockedAfterAttendance) {
+        showToast("Cán sự lớp đã hoàn tất điểm danh 1 lần duy nhất và đã bị khóa!", "error");
+        return;
+      }
       const gate = refreshAttendanceTimeGateUI();
       if (!gate.canWrite) {
         showToast(
@@ -3127,12 +4099,26 @@ function renderAttendanceStudentList() {
         };
       });
       APP_STATE.attendance.hasUnsavedEdits = true;
+      saveAttendanceDraftToStorage();
       updateAttendanceSummary();
       renderAttendanceStudentList();
       showToast("Đã đặt toàn bộ lớp trạng thái Có mặt","success");
     }
 
     function markAllVangKP() {
+      const curU = APP_STATE.currentUser;
+      if (curU && curU.type === "GIAMTHI") {
+        showToast("Tài khoản Giám thị ở vai trò Giáo viên chủ nhiệm đã khóa điểm danh, chỉ được xem!", "error");
+        return;
+      }
+      if (curU && curU.type === "ADMIN") {
+        showToast("Quản trị hệ thống chỉ có quyền mở và khóa điểm danh, không có quyền điểm danh!", "error");
+        return;
+      }
+      if (curU && curU.type === "STUDENT" && curU.isOfficer && curU.officerLockedAfterAttendance) {
+        showToast("Cán sự lớp đã hoàn tất điểm danh 1 lần duy nhất và đã bị khóa!", "error");
+        return;
+      }
       const gate = refreshAttendanceTimeGateUI();
       if (!gate.canWrite) {
         showToast(
@@ -3159,6 +4145,7 @@ function renderAttendanceStudentList() {
 
       APP_STATE.attendance.silentLogs = [];
       APP_STATE.attendance.hasUnsavedEdits = true;
+      saveAttendanceDraftToStorage();
       updateAttendanceSummary();
       renderAttendanceStudentList();
       showToast("Đã đặt lại toàn bộ lớp về Vắng không phép","info");
@@ -3168,7 +4155,12 @@ function renderAttendanceStudentList() {
       const vals = Object.values(APP_STATE.attendance.statusMap);
       let present = 0, vcp = 0, vkp = 0, tre = 0, other = 0;
       vals.forEach(v =>{
-        if (v.status ==="PRESENT") present++;
+        if (v.status ==="PRESENT") {
+          present++;
+          if ((Array.isArray(v.boTietPeriods) && v.boTietPeriods.length > 0) || v.vpDongPhucDienThoai) {
+            other++;
+          }
+        }
         else if (v.status ==="VANG_CP") vcp++;
         else if (v.status ==="VANG_KP") vkp++;
         else if (v.status ==="TRE") tre++;
@@ -3227,32 +4219,95 @@ function renderAttendanceStudentList() {
       } catch (_) {}
     }
 
-    /* --- HÀNG ĐỢI GOM LÔ LOG ĐIỂM DANH TRÁNH NGHẼN LOCKSERVICE GAS --- */
+    /* --- HÀNG ĐỢI GOM LÔ LOG ĐIỂM DANH BỀN VỮNG (CÓ LƯU TẠM & TỰ THỬ LẠI) --- */
     const SILENT_LOG_QUEUE = [];
     let silentLogFlushTimer = null;
     let isFlushingSilentLogs = false;
+    let pauseSilentLogFlushForSubmit = false;
+
+    function persistSilentLogQueue() {
+      try {
+        if (SILENT_LOG_QUEUE.length === 0) {
+          localStorage.removeItem(SILENT_QUEUE_STORAGE_KEY);
+        } else {
+          localStorage.setItem(SILENT_QUEUE_STORAGE_KEY, JSON.stringify(SILENT_LOG_QUEUE.slice(-200)));
+        }
+      } catch (_) {}
+    }
+
+    function hydrateSilentLogQueue() {
+      try {
+        const raw = localStorage.getItem(SILENT_QUEUE_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const todayStr = getTodayDateStrVN();
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          parsed.forEach(item => {
+            if (item && typeof item === "object" && (!item.dateStr || item.dateStr === todayStr)) {
+              SILENT_LOG_QUEUE.push(item);
+            }
+          });
+          persistSilentLogQueue();
+          if (SILENT_LOG_QUEUE.length > 0 && !silentLogFlushTimer) {
+            silentLogFlushTimer = setTimeout(flushSilentAttendanceLogs, 2500);
+          }
+        }
+      } catch (_) {}
+    }
 
     function enqueueSilentAttendanceLog(logEntry) {
-      SILENT_LOG_QUEUE.push(logEntry);
-      if (!silentLogFlushTimer) {
+      if (!logEntry) return;
+      const existsIdx = SILENT_LOG_QUEUE.findIndex(x => x && x.eventId === logEntry.eventId);
+      if (existsIdx >= 0) {
+        SILENT_LOG_QUEUE[existsIdx] = { ...logEntry, _retryCount: 0 };
+      } else {
+        SILENT_LOG_QUEUE.push({ ...logEntry, _retryCount: 0 });
+      }
+      persistSilentLogQueue();
+      if (!silentLogFlushTimer && !pauseSilentLogFlushForSubmit) {
         silentLogFlushTimer = setTimeout(flushSilentAttendanceLogs, 3500);
       }
     }
 
     async function flushSilentAttendanceLogs() {
       silentLogFlushTimer = null;
-      if (isFlushingSilentLogs || SILENT_LOG_QUEUE.length === 0) return;
+      if (pauseSilentLogFlushForSubmit || isFlushingSilentLogs || SILENT_LOG_QUEUE.length === 0) return;
       isFlushingSilentLogs = true;
 
-      while (SILENT_LOG_QUEUE.length >0) {
-        const nextItem = SILENT_LOG_QUEUE.shift();
-        try {
-          await callGasApi("logSilentAttendanceCheckin", nextItem);
-        } catch (_) {
-          // Dữ liệu đã lưu chắc chắn trong APP_STATE.attendance.statusMap để gửi báo cáo tổng
+      let retryDelayMs = 0;
+      try {
+        while (SILENT_LOG_QUEUE.length > 0 && !pauseSilentLogFlushForSubmit) {
+          const nextItem = SILENT_LOG_QUEUE[0];
+          try {
+            const payloadToSend = { ...nextItem };
+            delete payloadToSend._retryCount;
+            await callGasApi("logSilentAttendanceCheckin", payloadToSend);
+            // Chỉ xóa khỏi hàng đợi SAU KHI máy chủ xác nhận ghi thành công
+            if (SILENT_LOG_QUEUE[0] === nextItem) {
+              SILENT_LOG_QUEUE.shift();
+              persistSilentLogQueue();
+            }
+          } catch (_) {
+            nextItem._retryCount = (nextItem._retryCount || 0) + 1;
+            if (nextItem._retryCount >= 8) {
+              // Đã thử lại tối đa 8 lần, dữ liệu vẫn còn trong statusMap để nộp báo cáo tổng
+              if (SILENT_LOG_QUEUE[0] === nextItem) {
+                SILENT_LOG_QUEUE.shift();
+              }
+              persistSilentLogQueue();
+            } else {
+              persistSilentLogQueue();
+              retryDelayMs = Math.min(15000, 2500 * nextItem._retryCount);
+              break;
+            }
+          }
+        }
+      } finally {
+        isFlushingSilentLogs = false;
+        if (retryDelayMs > 0 && SILENT_LOG_QUEUE.length > 0 && !pauseSilentLogFlushForSubmit && !silentLogFlushTimer) {
+          silentLogFlushTimer = setTimeout(flushSilentAttendanceLogs, retryDelayMs);
         }
       }
-      isFlushingSilentLogs = false;
     }
 
     /* --- CHUYỂN CHẾ ĐỘ CAMERA TUẦN TỰ (TRÁNH XUNG ĐỘT PHẦN CỨNG) --- */
@@ -3309,8 +4364,37 @@ function renderAttendanceStudentList() {
       }
     }
 
+    /* --- CHUẨN HÓA GÓC RỘNG & ĐẶT LẠI ZOOM 1.0X CHO CAMERA ĐIỆN THOẠI --- */
+    async function resetMobileCameraZoom(streamOrVideo) {
+      try {
+        const stream = (streamOrVideo && typeof streamOrVideo.getVideoTracks === "function")
+          ? streamOrVideo
+          : (streamOrVideo && streamOrVideo.srcObject && typeof streamOrVideo.srcObject.getVideoTracks === "function")
+            ? streamOrVideo.srcObject
+            : null;
+        if (!stream) return;
+        const track = stream.getVideoTracks()[0];
+        if (!track || typeof track.getCapabilities !== "function") return;
+        const caps = track.getCapabilities();
+        const advancedConstraints = [];
+        if (caps && caps.zoom && typeof caps.zoom.min === "number") {
+          const wideZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.0));
+          advancedConstraints.push({ zoom: wideZoom });
+        }
+        if (caps && Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+          advancedConstraints.push({ focusMode: "continuous" });
+        }
+        if (advancedConstraints.length > 0 && typeof track.applyConstraints === "function") {
+          await track.applyConstraints({ advanced: advancedConstraints });
+        }
+      } catch (_) {}
+    }
+
     /* --- QUÉT MÃ QR THẺ HỌC SINH --- */
     async function startQrScanner() {
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
       stopChatVoiceInput();
       const gate = refreshAttendanceTimeGateUI();
       if (!gate.canWrite) {
@@ -3328,13 +4412,31 @@ function renderAttendanceStudentList() {
       APP_STATE.qrScanner = scanner;
 
       scanner.start(
-        { facingMode:"environment"},
-        { fps: 12, qrbox: { width: 220, height: 220 } },
+        { facingMode: "environment" },
+        {
+          fps: 12,
+          qrbox: (viewfinderWidth, viewfinderHeight) => {
+            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+            const size = Math.max(170, Math.min(250, Math.floor(minEdge * 0.72)));
+            return { width: size, height: size };
+          },
+          videoConstraints: {
+            facingMode: "environment",
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        },
         (decodedText) =>{
           handleAutoCheckinMatch(decodedText.trim(),"QR");
         },
         () =>{}
-      ).catch(err =>{
+      ).then(() => {
+        const qrVideo = document.querySelector("#qrReaderBox video");
+        if (qrVideo) {
+          qrVideo.setAttribute("playsinline", "true");
+          resetMobileCameraZoom(qrVideo);
+        }
+      }).catch(err =>{
         document.getElementById("qrScanFeedback").textContent ="Không mở được camera:"+ err;
       });
     }
@@ -3353,8 +4455,13 @@ function renderAttendanceStudentList() {
     /* --- NHẬN DIỆN KHUÔN MẶT AI 128D (VÒNG LẶP TUẦN TỰ + VẼ CANVAS + 2-FRAME CONFIRM) --- */
     let aiLoopActive = false;
     let aiLastCandidate = { key:"", hits: 0 };
+    let aiServerReqInFlight = false;
+    let lastServerAiCallAt = 0;
 
     async function startAiScanner() {
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
       stopChatVoiceInput();
       stopAiScanner();
 
@@ -3393,19 +4500,32 @@ function renderAttendanceStudentList() {
         });
         APP_STATE.aiClassDescriptors = descriptors;
         document.getElementById("aiVectorCountBadge").textContent =`${descriptors.length} mẫu 128D`;
+        if (descriptors.length === 0 && APP_STATE.attendance && APP_STATE.attendance.className) {
+          refreshClassFaceDescriptorsSilently(APP_STATE.attendance.className);
+        }
 
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode:"user", width: { ideal: 640 }, height: { ideal: 480 } },
+          video: {
+            facingMode: "user",
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
           audio: false
         });
         APP_STATE.aiStream = stream;
         video.srcObject = stream;
+        await resetMobileCameraZoom(stream);
 
         await new Promise((resolve) =>{
           if (video.readyState >= 2) return resolve();
           video.onloadedmetadata = () =>resolve();
         });
         await video.play();
+
+        const viewportBox = document.getElementById("aiCameraViewport");
+        if (viewportBox && video.videoWidth > 0 && video.videoHeight > 0) {
+          viewportBox.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+        }
 
         feedback.textContent = descriptors.length >0
           ?"Camera AI đã sẵn sàng! Đưa khuôn mặt vào khung hình."
@@ -3483,16 +4603,43 @@ function renderAttendanceStudentList() {
                   labelText ="Chưa khớp dữ liệu lớp";
                 }
               } else {
-                const srv = await callGasApi("recognizeStudentFaceAI", {
-                  className: APP_STATE.attendance.className,
-                  faceDescriptor: Array.from(det.descriptor)
-                });
-                if (!aiLoopActive) return;
-                if (srv && srv.matched && srv.student) {
-                  boxColor ="#10b981";
-                  labelText =`✓ ${srv.student.name}`;
-                  feedback.textContent =`✓ Đã quét mặt: ${srv.student.name} → CÓ MẶT`;
-                  handleAutoCheckinMatch(srv.student.maHS || srv.student.name,"AI");
+                const nowMs = Date.now();
+                if (!aiServerReqInFlight && (nowMs - lastServerAiCallAt >= 1500)) {
+                  aiServerReqInFlight = true;
+                  lastServerAiCallAt = nowMs;
+                  try {
+                    const srv = await callGasApi("recognizeStudentFaceAI", {
+                      className: APP_STATE.attendance.className,
+                      faceDescriptor: Array.from(det.descriptor)
+                    });
+                    if (!aiLoopActive) return;
+                    if (srv && srv.matched && srv.student) {
+                      const matchedStudent = APP_STATE.attendance.students.find((s, idx) =>
+                        String(s.maHS || "").trim().toLowerCase() === String(srv.student.maHS || "").trim().toLowerCase() ||
+                        String(s.name || "").trim().toLowerCase() === String(srv.student.name || "").trim().toLowerCase()
+                      );
+                      const mKey = matchedStudent
+                        ? String(matchedStudent.maHS || `${matchedStudent.name}_${APP_STATE.attendance.students.indexOf(matchedStudent)}`)
+                        : "";
+                      const curSt = mKey ? APP_STATE.attendance.statusMap[mKey] : null;
+                      if (curSt && curSt.status === "PRESENT") {
+                        boxColor = "#06b6d4";
+                        labelText = `✓ Đã có mặt: ${srv.student.name}`;
+                        feedback.textContent = `✓ ${srv.student.name} đã được ghi nhận Có mặt trước đó.`;
+                      } else {
+                        boxColor = "#10b981";
+                        labelText = `✓ ${srv.student.name}`;
+                        feedback.textContent = `✓ Đã quét mặt: ${srv.student.name} → CÓ MẶT`;
+                        handleAutoCheckinMatch(srv.student.maHS || srv.student.name, "AI");
+                      }
+                    } else {
+                      labelText = "Chưa khớp dữ liệu lớp";
+                    }
+                  } finally {
+                    aiServerReqInFlight = false;
+                  }
+                } else {
+                  labelText = "Đang đối chiếu máy chủ...";
                 }
               }
 
@@ -3526,6 +4673,7 @@ function renderAttendanceStudentList() {
     function stopAiScanner() {
       aiLoopActive = false;
       aiLastCandidate = { key:"", hits: 0 };
+      aiServerReqInFlight = false;
       if (APP_STATE.aiInterval) {
         clearTimeout(APP_STATE.aiInterval);
         APP_STATE.aiInterval = null;
@@ -3533,6 +4681,10 @@ function renderAttendanceStudentList() {
       if (APP_STATE.aiStream) {
         APP_STATE.aiStream.getTracks().forEach(t =>t.stop());
         APP_STATE.aiStream = null;
+      }
+      const viewportBox = document.getElementById("aiCameraViewport");
+      if (viewportBox) {
+        viewportBox.style.aspectRatio = "";
       }
       const canvas = document.getElementById("aiOverlayCanvas");
       if (canvas) {
@@ -3590,6 +4742,7 @@ function renderAttendanceStudentList() {
         eventId
       };
       APP_STATE.attendance.hasUnsavedEdits = true;
+      saveAttendanceDraftToStorage();
       updateAttendanceSummary();
 
       if (subMode ==="LIST") {
@@ -3627,23 +4780,34 @@ function renderAttendanceStudentList() {
 
       const gate = refreshAttendanceTimeGateUI();
       if (!gate.canWrite) {
-        showToast(
-          APP_STATE.attendance.isHardLocked
-            ? "Sổ điểm danh hôm nay đã khóa sổ, không thể gửi báo cáo!"
-            : `Chỉ được điểm danh trong khung giờ quy định ${gate.windowText}!`,
-          "error"
-        );
+        let errMsg = `Chỉ được điểm danh trong khung giờ quy định ${gate.windowText}!`;
+        if (APP_STATE.attendance.isHardLocked) {
+          errMsg = "Sổ điểm danh hôm nay đã khóa sổ, không thể gửi báo cáo!";
+        } else if (APP_STATE.attendance.maxEditsReached) {
+          errMsg = "Báo cáo này đã sử dụng hết 1 lần chỉnh sửa duy nhất và đã bị khóa, không thể gửi thêm!";
+        } else if (APP_STATE.attendance.isSessionLockedAfterSave) {
+          errMsg = "Mỗi buổi/môn chỉ được điểm danh 1 lần duy nhất và đã khóa sau khi lưu!";
+        }
+        showToast(errMsg, "error");
         return;
       }
 
       const init = APP_STATE.initData || {};
       const u = APP_STATE.currentUser;
       if (u && u.type === "GIAMTHI") {
-        showToast("Giám thị không thực hiện điểm danh!", "error");
+        showToast("Chức năng điểm danh với vai trò Giáo viên chủ nhiệm đã bị khóa, không thể gửi báo cáo!", "error");
+        return;
+      }
+      if (u && u.type === "ADMIN") {
+        showToast("Quản trị hệ thống chỉ có quyền mở và khóa điểm danh, không có quyền gửi báo cáo điểm danh!", "error");
         return;
       }
       if (u && u.type ==="STUDENT"&& !u.isOfficer) {
         showToast("Chỉ học sinh thuộc Ban cán sự lớp mới có quyền gửi báo cáo điểm danh!","error");
+        return;
+      }
+      if (u && u.type === "STUDENT" && u.isOfficer && u.officerLockedAfterAttendance) {
+        showToast("Cán sự lớp đã hoàn tất điểm danh 1 lần duy nhất và đã bị khóa!", "error");
         return;
       }
       const className = document.getElementById("attClassSelect").value;
@@ -3663,14 +4827,54 @@ function renderAttendanceStudentList() {
       const submitBtn = document.getElementById("btnSubmitAttendance");
       if (submitBtn) submitBtn.disabled = true;
 
+      pauseSilentLogFlushForSubmit = true;
       if (silentLogFlushTimer) {
         clearTimeout(silentLogFlushTimer);
         silentLogFlushTimer = null;
       }
-      SILENT_LOG_QUEUE.length = 0;
 
-      showLoader("Đang lưu & gửi báo cáo điểm danh...");
+      showLoader("Đang đồng bộ & gộp dữ liệu trước khi gửi báo cáo...");
       try {
+        const dateStr = getTodayDateStrVN();
+        const currentEditCount = Number(APP_STATE.attendance.editCount || 0);
+        const isEditingExisting = Boolean(APP_STATE.attendance.isEditMode && APP_STATE.attendance.userExplicitlyClickedEdit && currentEditCount === 1);
+        if (
+          APP_STATE.attendance.isHardLocked ||
+          APP_STATE.attendance.maxEditsReached ||
+          APP_STATE.attendance.isSessionLockedAfterSave ||
+          currentEditCount >= 2
+        ) {
+          APP_STATE.attendance.maxEditsReached = true;
+          APP_STATE.attendance.isSessionLockedAfterSave = true;
+          throw new Error("Báo cáo này đã sử dụng hết 1 lần chỉnh sửa duy nhất và đã khóa vĩnh viễn!");
+        }
+
+        const effectiveStatusMap = cloneStatusMapSnapshot(APP_STATE.attendance.statusMap);
+
+        // Kiểm tra trên máy chủ: cho phép tối đa 1 lần nộp đầu + 1 lần sửa (nextEditCount = 2)
+        const latestRes = await callGasApi("getClassData", className, session, dateStr, subject);
+        if (latestRes && latestRes.isHardLocked) {
+          APP_STATE.attendance.isHardLocked = true;
+          throw new Error("Sổ điểm danh hôm nay vừa được khóa sổ trên hệ thống!");
+        }
+        const latestServerEditCount = Number((latestRes && latestRes.editCount) || 0);
+        const latestLocalEditCount = readLocalAttendanceEditCount(dateStr, session, className, subject);
+        const latestEffectiveEditCount = (latestRes && latestRes.status === "LOCKED")
+          ? Math.max(1, latestServerEditCount, latestLocalEditCount)
+          : latestServerEditCount;
+
+        if (latestEffectiveEditCount >= 2) {
+          APP_STATE.attendance.isEditMode = false;
+          APP_STATE.attendance.editCount = latestEffectiveEditCount;
+          APP_STATE.attendance.maxEditsReached = true;
+          APP_STATE.attendance.isSessionLockedAfterSave = true;
+          throw new Error("Báo cáo điểm danh ca/môn này đã hết lượt chỉnh sửa (tối đa 1 lần sửa) và đã khóa!");
+        }
+        if (latestRes && latestRes.status === "LOCKED" && !isEditingExisting) {
+          APP_STATE.attendance.isEditMode = true;
+          APP_STATE.attendance.editCount = 1;
+          APP_STATE.attendance.rowIndex = latestRes.rowIndex || APP_STATE.attendance.rowIndex || null;
+        }
 
         const vangCoPhep = [];
         const vangKhongPhep = [];
@@ -3680,28 +4884,72 @@ function renderAttendanceStudentList() {
 
         APP_STATE.attendance.students.forEach((st, idx) =>{
           const key = st.maHS ||`${st.name}_${idx}`;
-          const cur = APP_STATE.attendance.statusMap[key] || { status:"VANG_KP", lateNote:""};
+          const cur = effectiveStatusMap[key] || { status:"VANG_KP", lateNote:""};
           if (cur.status ==="VANG_CP") vangCoPhep.push(st.name);
           else if (cur.status ==="VANG_KP") vangKhongPhep.push(st.name);
           else if (cur.status ==="TRE") {
             treNames.push(cur.lateNote ?`${st.name} trễ ${cur.lateNote}`: st.name);
-          } else if (cur.status ==="BO_TIET") boTietNames.push(st.name);
+          } else if (cur.status ==="PRESENT") {
+            if (Array.isArray(cur.boTietPeriods) && cur.boTietPeriods.length > 0) {
+              boTietNames.push(`${st.name} (Tiết ${cur.boTietPeriods.join(",")})`);
+            }
+            if (cur.vpDongPhucDienThoai) {
+              khongDTNames.push(st.name);
+            }
+          }
+          else if (cur.status ==="BO_TIET") boTietNames.push(st.name);
           else if (cur.status ==="KHONG_DT") khongDTNames.push(st.name);
         });
 
-        const dateStr = getTodayDateStrVN();
         const activePresentEventIds = new Set();
+        const presentAutoByEventId = new Map();
+        const nowLogTime = formatDateTimeVN(new Date());
         APP_STATE.attendance.students.forEach((st, idx) =>{
           const key = st.maHS ||`${st.name}_${idx}`;
-          const cur = APP_STATE.attendance.statusMap[key];
+          const cur = effectiveStatusMap[key];
           if (cur && cur.status ==="PRESENT") {
-            activePresentEventIds.add(cur.eventId ||`${dateStr}_${session}_${className}_${key}`);
+            const eid = cur.eventId || `${dateStr}_${session}_${className}_${key}`;
+            activePresentEventIds.add(eid);
+            if (cur.method === "QR" || cur.method === "AI") {
+              presentAutoByEventId.set(eid, {
+                eventId: eid,
+                timestamp: nowLogTime,
+                dateStr,
+                session,
+                className,
+                maHS: String(st.maHS || ""),
+                name: st.name,
+                method: cur.method
+              });
+            }
           }
         });
-        const filteredSilentLogs = (APP_STATE.attendance.silentLogs || []).filter(
-          item =>item && activePresentEventIds.has(item.eventId ||`${item.dateStr || dateStr}_${item.session || session}_${item.className || className}_${item.maHS || item.name}`)
-        );
+        const mergedSilentMap = new Map();
+        const collectSilentItem = (item) => {
+          if (!item) return;
+          const eid = item.eventId || `${item.dateStr || dateStr}_${item.session || session}_${item.className || className}_${item.maHS || item.name}`;
+          if (!activePresentEventIds.has(eid)) return;
+          mergedSilentMap.set(eid, {
+            eventId: eid,
+            timestamp: item.timestamp || nowLogTime,
+            dateStr: item.dateStr || dateStr,
+            session: item.session || session,
+            className: item.className || className,
+            maHS: String(item.maHS || ""),
+            name: item.name || "",
+            method: item.method || "QR/AI"
+          });
+        };
+        (APP_STATE.attendance.silentLogs || []).forEach(collectSilentItem);
+        (SILENT_LOG_QUEUE || []).forEach(collectSilentItem);
+        presentAutoByEventId.forEach((fallbackItem, eid) => {
+          if (!mergedSilentMap.has(eid)) {
+            mergedSilentMap.set(eid, fallbackItem);
+          }
+        });
+        const filteredSilentLogs = Array.from(mergedSilentMap.values());
 
+        const nextCount = isEditingExisting ? 2 : 1;
         const payload = {
           className,
           session,
@@ -3714,28 +4962,126 @@ function renderAttendanceStudentList() {
           boTietNames,
           khongDTNames,
           silentAttendanceLogs: filteredSilentLogs,
-          isEditMode: APP_STATE.attendance.isEditMode,
-          rowIndex: APP_STATE.attendance.rowIndex
+          isEditMode: isEditingExisting,
+          editCount: isEditingExisting ? 1 : 0,
+          nextEditCount: nextCount,
+          rowIndex: isEditingExisting ? (APP_STATE.attendance.rowIndex || (latestRes && latestRes.rowIndex) || null) : null,
+          allowOverwrite: isEditingExisting
         };
 
         const msg = await callGasApi("saveAttendance", payload);
-        APP_STATE.attendance.isEditMode = true;
+
+        // Chỉ xóa bản nháp và hàng đợi của ca/lớp này SAU KHI máy chủ xác nhận lưu thành công
+        for (let i = SILENT_LOG_QUEUE.length - 1; i >= 0; i--) {
+          const q = SILENT_LOG_QUEUE[i];
+          if (q && q.className === className && q.session === session && (!q.dateStr || q.dateStr === dateStr)) {
+            SILENT_LOG_QUEUE.splice(i, 1);
+          }
+        }
+        persistSilentLogQueue();
+        clearAttendanceDraftFromStorage(dateStr, session, className, subject);
+
+        APP_STATE.attendance.statusMap = effectiveStatusMap;
+        APP_STATE.attendance.serverBaselineMap = cloneStatusMapSnapshot(effectiveStatusMap);
+        APP_STATE.attendance.silentLogs = [];
+        writeLocalAttendanceEditCount(dateStr, session, className, subject, nextCount);
+        const lockedNow = nextCount >= 2;
+        APP_STATE.attendance.isEditMode = false;
+        APP_STATE.attendance.userExplicitlyClickedEdit = false;
+        APP_STATE.attendance.editCount = nextCount;
+        APP_STATE.attendance.maxEditsReached = lockedNow;
+        APP_STATE.attendance.isSessionLockedAfterSave = true;
         APP_STATE.attendance.hasUnsavedEdits = false;
-        document.getElementById("editModeBanner").classList.remove("hidden");
+        if (lockedNow && u && u.type === "STUDENT" && isStudentOfficerRole(u.role)) {
+          u.officerLockedAfterAttendance = true;
+          u.lockedAttendanceSession = `${dateStr}_${session}_${className}_${subject}`;
+          try {
+            const lockKey = `HTDD_OFFICER_LOCKED_${getTodayDateStrVN()}_${normalizeSearchText(u.className || className)}_${normalizeSearchText(u.maHS || u.name)}`;
+            sessionStorage.setItem(lockKey, "1");
+            localStorage.setItem(lockKey, "1");
+          } catch (_) {}
+        }
+        updateUnsavedDraftIndicator();
+        updateAttendanceEditBannerUI();
+
         const cacheKey = `${dateStr}_${session}_${className}_${subject}`;
         delete APP_STATE.attendanceSheetCache[cacheKey];
         writeJsonCacheBucket(ATT_SHEET_CACHE_STORAGE_KEY, APP_STATE.attendanceSheetCache, 30);
         invalidateReadCaches(["MONITOR", "STATS"]);
-        const toastMsg = (msg && msg.msg) || (typeof msg === "string" ? msg : "Đã đồng bộ & ghi nhận báo cáo thành công!");
-        showToast(toastMsg, "success");
-        loadAttendanceClassSheet({ silent: true });
+
+        refreshAttendanceTimeGateUI();
+        renderAttendanceStudentList();
+
+        const baseToast = (msg && msg.msg) || (typeof msg === "string" ? msg : "Đã ghi nhận báo cáo điểm danh!");
+        const lockNote = lockedNow
+          ? "Đã sử dụng hết 1 lần chỉnh sửa và khóa vĩnh viễn."
+          : "Bạn còn 1 lần chỉnh sửa duy nhất cho ca/môn này.";
+        showToast(`${baseToast} ${lockNote}`, "success");
+
+        setTimeout(() => {
+          exitAttendanceAfterSave();
+        }, 900);
       } catch (err) {
+        saveAttendanceDraftToStorage();
         showToast(err.message, "error");
       } finally {
+        pauseSilentLogFlushForSubmit = false;
+        if (SILENT_LOG_QUEUE.length > 0 && !silentLogFlushTimer) {
+          silentLogFlushTimer = setTimeout(flushSilentAttendanceLogs, 2000);
+        }
         APP_STATE.isSubmittingAttendance = false;
         refreshAttendanceTimeGateUI();
         hideLoader();
       }
+    }
+
+    function exitAttendanceAfterSave() {
+      stopQrScanner();
+      stopAiScanner();
+      const u = APP_STATE.currentUser;
+      if (!u) return;
+
+      // Nếu là cán sự học sinh (Lớp trưởng, Lớp phó, Bí thư), khóa toàn bộ chức năng sau khi điểm danh 1 lần
+      if (u.type === "STUDENT") {
+        if (u.isOfficer && u.officerLockedAfterAttendance) {
+          buildWorkspaceTabs();
+          switchWorkspaceTab("ATTENDANCE");
+          const container = document.getElementById("attendanceStudentContainer");
+          if (container) {
+            container.innerHTML = '<div class="p-8 text-center text-sm text-rose-700 font-bold">Lớp đã hoàn tất điểm danh 1 lần duy nhất. Toàn bộ chức năng của cán sự lớp (Lớp trưởng, Lớp phó, Bí thư) đã bị khóa — không cho phép cập nhật hoặc ghi đè.</div>';
+          }
+          return;
+        }
+        const statsTab = document.getElementById("wsTab_STATS");
+        const leaveTab = document.getElementById("wsTab_LEAVE");
+        if (statsTab) {
+          switchWorkspaceTab("STATS");
+          return;
+        }
+        if (leaveTab) {
+          switchWorkspaceTab("LEAVE");
+          return;
+        }
+      }
+
+      // Nếu là GVCN hoặc Admin có nhiều tab chức năng khác, chuyển sang tab Thống kê / Tiến độ
+      if (u.type === "GVCN") {
+        const statsTab = document.getElementById("wsTab_STATS");
+        if (statsTab) {
+          switchWorkspaceTab("STATS");
+          return;
+        }
+      }
+      if (u.type === "ADMIN") {
+        const monTab = document.getElementById("wsTab_MONITOR");
+        if (monTab) {
+          switchWorkspaceTab("MONITOR");
+          return;
+        }
+      }
+
+      // Dự phòng nếu không có tab khác: đăng xuất an toàn về màn hình cổng chính
+      logoutUser();
     }
 
     /* ---------------------------------------------------------------------
@@ -3892,16 +5238,18 @@ function renderAttendanceStudentList() {
      * 6. THỐNG KÊ CHUYÊN CẦN & LỊCH SỬ
      * --------------------------------------------------------------------- */
     function localIsoDate(d = new Date()) {
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const p = getVietnamDateParts(d);
+      return `${p.yyyy}-${p.mm}-${p.dd}`;
     }
 
     function setDefaultDates() {
-      const today = new Date();
-      const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+      const p = getVietnamDateParts(new Date());
+      const todayIso = `${p.yyyy}-${p.mm}-${p.dd}`;
+      const firstDayIso = `${p.yyyy}-${p.mm}-01`;
 
-      document.getElementById("leaveDateInput").value = localIsoDate(today);
-      document.getElementById("statsStartDate").value = localIsoDate(firstDay);
-      document.getElementById("statsEndDate").value = localIsoDate(today);
+      document.getElementById("leaveDateInput").value = todayIso;
+      document.getElementById("statsStartDate").value = firstDayIso;
+      document.getElementById("statsEndDate").value = todayIso;
     }
 
     function initStatsPanel() {
@@ -4158,6 +5506,27 @@ function renderAttendanceStudentList() {
           </span>
         `).join("");
       }
+
+      const subSection = document.getElementById("monSubmittedSection");
+      const subGrid = document.getElementById("monSubmittedClassesGrid");
+      const submittedList = stats.submittedList || [];
+      const isAdminUser = Boolean(APP_STATE.currentUser && APP_STATE.currentUser.type === "ADMIN");
+      if (subSection && subGrid) {
+        if (submittedList.length === 0) {
+          subSection.classList.add("hidden");
+          subGrid.innerHTML = "";
+        } else {
+          subSection.classList.remove("hidden");
+          subGrid.innerHTML = submittedList.map(c => isAdminUser
+            ? `<button type="button" onclick="handleUnlockClassAttendance('${escapeAttr(c)}')"
+                 class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-amber-50 text-emerald-800 hover:text-amber-800 border border-emerald-300 hover:border-amber-400 font-mono font-bold text-xs transition shadow-xs"
+                 title="Bấm để mở lại quyền điểm danh cho lớp ${escapeAttr(c)}">
+                 ✓ ${escapeHtml(c)} • Mở điểm danh
+               </button>`
+            : `<span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200 font-mono font-bold text-xs">✓ ${escapeHtml(c)}</span>`
+          ).join("");
+        }
+      }
     }
 
     async function loadSchoolMonitorStats(options = {}) {
@@ -4218,6 +5587,28 @@ function renderAttendanceStudentList() {
         showToast(msg,"success");
       } catch (err) {
         showToast(err.message,"error");
+      } finally {
+        hideLoader();
+      }
+    }
+
+    async function handleUnlockClassAttendance(className) {
+      const u = APP_STATE.currentUser || {};
+      if (u.type !== "ADMIN") {
+        showToast("Chỉ tài khoản Quản trị hệ thống mới có quyền mở lại điểm danh!", "error");
+        return;
+      }
+      const session = (document.getElementById("monitorSessionSelect") && document.getElementById("monitorSessionSelect").value) || "Sáng";
+      const dateStr = getTodayDateStrVN();
+      if (!confirm(`Mở lại quyền điểm danh cho lớp ${className} (Ca ${session} ngày ${dateStr})?`)) return;
+      showLoader(`Đang mở lại điểm danh lớp ${className}...`);
+      try {
+        const msg = await callGasApi("unlockClassAttendanceWeb", className, session, dateStr, u.name || "", u.authToken || "");
+        invalidateReadCaches(["ATT", "MONITOR"]);
+        showToast((msg && msg.msg) || (typeof msg === "string" ? msg : "Đã mở lại điểm danh!"), "success");
+        await loadSchoolMonitorStats({ forceRefresh: true });
+      } catch (err) {
+        showToast(err.message, "error");
       } finally {
         hideLoader();
       }
@@ -5279,6 +6670,29 @@ Thuộc lớp: ${cls}?`)) {
       }
     }
 
+    const CHAT_THEME_STORAGE_KEY = "HTDD_CHATBOX_THEME";
+    function applyChatTheme(mode) {
+      const win = document.getElementById("chatBoxWindow");
+      const btn = document.getElementById("btnChatThemeToggle");
+      const isDark = (mode === "dark");
+      if (win) win.classList.toggle("chat-dark", isDark);
+      if (btn) btn.textContent = isDark ? "Sáng" : "Tối";
+    }
+
+    function toggleChatTheme() {
+      const win = document.getElementById("chatBoxWindow");
+      const nextMode = (win && win.classList.contains("chat-dark")) ? "light" : "dark";
+      try { localStorage.setItem(CHAT_THEME_STORAGE_KEY, nextMode); } catch (_) {}
+      applyChatTheme(nextMode);
+    }
+
+    (function initChatTheme() {
+      try {
+        const saved = localStorage.getItem(CHAT_THEME_STORAGE_KEY);
+        if (saved === "dark" || saved === "light") applyChatTheme(saved);
+      } catch (_) {}
+    })();
+
     function toggleChat(forceState) {
       const win = document.getElementById("chatBoxWindow");
       if (!win) return;
@@ -5672,7 +7086,7 @@ Thuộc lớp: ${cls}?`)) {
       );
     }
   </script>
-  <script src="./tts-khoahoc.js?v=1.4.1"></script>
+  <script src="./tts-khoahoc.js?v=1.4.9"></script>
   <script>
     if (window.KhoaHocTTS && typeof window.KhoaHocTTS.configure === "function") {
       window.KhoaHocTTS.configure({

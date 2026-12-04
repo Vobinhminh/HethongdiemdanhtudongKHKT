@@ -1,6 +1,7 @@
 {
-  "version": "1.4.2",
-  "build": "20261203-09",
+  "version": "1.4.9",
+  "build": "20261203-13",
   "forceUpdate": true,
-  "changelog": "Phiên bản 1.4.2: Tự động lấy ngày tháng năm hiện tại (DD/MM/YYYY) trên toàn bộ cổng điểm danh, cảnh báo khung giờ, cấu hình lịch tuần, cache khởi động và xử lý chuyển ngày qua 00:00."
+  "changelog": "Phiên bản 1.4.9: Bổ sung đầy đủ tệp index.html bị thiếu trong gói v1.4.8; khóa trực quan toàn bộ nút trạng thái điểm danh ở vai trò Giáo viên chủ nhiệm đối với tài khoản Giám thị; duy trì bền vững trạng thái khóa sau 1 lần điểm danh của Lớp trưởng, Lớp phó, Bí thư khi tải lại trang/đăng nhập lại; đồng bộ mã phiên bản v1.4.9 giữa index.html, ai.html và version.json.",
+  "notes": "Khóa chức năng điểm danh với vai trò Giáo viên chủ nhiệm ở Giám thị; Lớp trưởng, Lớp phó, Bí thư khóa toàn bộ chức năng sau khi điểm danh 1 lần duy nhất; đồng bộ gói 6 tệp đầy đủ."
 }
