@@ -6,19 +6,33 @@ const KhoaHocTTS = (function () {
   // ================= CẤU HÌNH KẾT NỐI GAS =================
   const CONFIG = {
     // URL Web App Google Apps Script FOX-Lab
-    gasWebAppUrl:'https://script.google.com/macros/s/AKfycbwllsi_eXt98JRwTDyHPtD8qtgx6nnyhnDD8sSk5mIgEeB0EGLHkIwydpATOWohKJLuEg/exec',
+    gasWebAppUrl:'https://script.google.com/macros/s/AKfycbx02kB06Al3hnZPLqh6fPfZn3SywU8Ivqy84j9cIrh2pl859M1VkDo8gQKsPZiZ-Kn1oQ/exec',
     voice:'vi-VN-Neural2-A', //'vi-VN-Neural2-A'(Giọng Nữ) hoặc'vi-VN-Neural2-D'(Giọng Nam)
     speakingRate: 1.0, // Tốc độ đọc (0.85 - 1.15)
     maxChunkChars: 900 // Độ dài tối đa mỗi đoạn gửi lên TTS
   };
   // ========================================================
 
+  const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  let sharedAudio = null;
+  let audioUnlocked = false;
   let currentAudio = null;
   let currentBtn = null;
   let activeUtterance = null;
   let fallbackTimerId = null;
   let isStoppedByUser = false;
   const audioCache = new Map();
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.getVoices();
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', () => {
+          try { window.speechSynthesis.getVoices(); } catch (_) {}
+        });
+      }
+    } catch (_) {}
+  }
 
   // 0. Bộ dịch cú pháp LaTeX sang cách đọc tiếng Việt tự nhiên
   function chuyenDoiLaTeX(text) {
@@ -227,14 +241,39 @@ const KhoaHocTTS = (function () {
     return out.length ? out : [plainText];
   }
 
+  function unlockHtmlAudio() {
+    if (typeof Audio === 'undefined') return;
+    try {
+      if (!sharedAudio) {
+        sharedAudio = new Audio();
+        sharedAudio.preload = 'auto';
+      }
+      if (!audioUnlocked) {
+        sharedAudio.src = SILENT_WAV_DATA_URI;
+        sharedAudio.volume = 0.01;
+        const p = sharedAudio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            sharedAudio.pause();
+            sharedAudio.currentTime = 0;
+            sharedAudio.volume = 1;
+            audioUnlocked = true;
+          }).catch(() => {
+            sharedAudio.volume = 1;
+          });
+        } else {
+          audioUnlocked = true;
+          sharedAudio.volume = 1;
+        }
+      }
+    } catch (e) {}
+  }
+
   function unlockBrowserSpeech() {
-    if (!('speechSynthesis'in window)) return;
+    if (!('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.getVoices();
       if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-      const silent = new SpeechSynthesisUtterance('');
-      silent.volume = 0;
-      window.speechSynthesis.speak(silent);
     } catch (e) {}
   }
 
@@ -272,27 +311,75 @@ const KhoaHocTTS = (function () {
     }
   }
 
-  // Phát 1 file audio base64 và chờ kết thúc
+  // Phát 1 file audio base64 và chờ kết thúc (tái sử dụng sharedAudio đã mở khóa)
   function playAudioPromise(audioSrc, btn) {
     return new Promise((resolve, reject) =>{
       if (isStoppedByUser) return resolve();
-      currentAudio = new Audio(audioSrc);
-      currentAudio.onplay = () =>updateBtnUI(btn,'Dừng đọc', true);
-      currentAudio.onended = () =>{
+      const audioEl = sharedAudio || new Audio();
+      sharedAudio = audioEl;
+      currentAudio = audioEl;
+      audioEl.pause();
+      audioEl.volume = 1;
+      audioEl.src = audioSrc;
+      audioEl.onplay = () =>updateBtnUI(btn,'Dừng đọc', true);
+      audioEl.onended = () =>{
         currentAudio = null;
         resolve();
       };
-      currentAudio.onerror = (e) =>{
+      audioEl.onerror = (e) =>{
         currentAudio = null;
         reject(e);
       };
-      currentAudio.play().catch(reject);
+      const playPromise = audioEl.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch((err) => {
+          currentAudio = null;
+          reject(err);
+        });
+      }
+    });
+  }
+
+  function getVietnameseBrowserVoices() {
+    if (!('speechSynthesis' in window)) return [];
+    const all = window.speechSynthesis.getVoices() || [];
+    return all.filter((v) => {
+      const lang = String(v.lang || '').toLowerCase();
+      const name = String(v.name || '').toLowerCase();
+      return /^vi([-_]|$)/.test(lang) || /vietnam|tiếng việt|hoaimy|namminh|an\s*viet/i.test(name);
+    });
+  }
+
+  function waitForVietnameseVoices(timeoutMs = 350) {
+    return new Promise((resolve) => {
+      const immediate = getVietnameseBrowserVoices();
+      if (immediate.length > 0 || !('speechSynthesis' in window)) {
+        return resolve(immediate);
+      }
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve(getVietnameseBrowserVoices());
+      };
+      const timer = setTimeout(done, timeoutMs);
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        const handler = () => {
+          const v = getVietnameseBrowserVoices();
+          if (v.length > 0) {
+            clearTimeout(timer);
+            try { window.speechSynthesis.removeEventListener('voiceschanged', handler); } catch (_) {}
+            done();
+          }
+        };
+        window.speechSynthesis.addEventListener('voiceschanged', handler);
+      }
     });
   }
 
   // 4. Dự phòng bằng giọng trình duyệt
-  function speakFallbackBrowser(rawText, btn) {
-    if (!('speechSynthesis'in window)) {
+  async function speakFallbackBrowser(rawText, btn) {
+    if (!('speechSynthesis' in window)) {
       resetState();
       return;
     }
@@ -302,9 +389,9 @@ const KhoaHocTTS = (function () {
     } catch (e) {}
 
     const plainText = chuanHoaVanBanThuan(rawText)
-      .replace(/\n+/g,'.')
-      .replace(/\s*=\s*/g,'bằng')
-      .replace(/\s+/g,' ')
+      .replace(/\n+/g, '. ')
+      .replace(/\s*=\s*/g, ' bằng ')
+      .replace(/\s+/g, ' ')
       .trim();
 
     if (!plainText) {
@@ -312,11 +399,25 @@ const KhoaHocTTS = (function () {
       return;
     }
 
+    const voices = await waitForVietnameseVoices(350);
+    if (isStoppedByUser) return;
+
+    if (voices.length === 0) {
+      if (btn) {
+        updateBtnUI(btn, 'Thiếu giọng Việt', false);
+        setTimeout(() => {
+          if (!currentBtn && btn.textContent.includes('Thiếu giọng Việt')) {
+            updateBtnUI(btn, 'Nghe', false);
+          }
+        }, 2500);
+      }
+      currentBtn = null;
+      return;
+    }
+
     const chunks = chiaCauNganTrinhDuyet(plainText, 160);
-    const voices = window.speechSynthesis.getVoices().filter((v) =>v.lang && v.lang.toLowerCase().includes('vi'));
-    const preferredVoice = voices.length >0
-      ? (voices.find((v) =>/HoaiMy|NamMinh|Google|Microsoft/i.test(v.name)) || voices[0])
-      : null;
+    const preferredVoice =
+      voices.find((v) => /HoaiMy|NamMinh|Google|Microsoft/i.test(v.name)) || voices[0];
 
     let idx = 0;
 
@@ -381,6 +482,7 @@ const KhoaHocTTS = (function () {
     stop();
     if (!rawText || !rawText.trim()) return;
 
+    unlockHtmlAudio();
     unlockBrowserSpeech();
     isStoppedByUser = false;
     currentBtn = buttonElement;
@@ -392,8 +494,8 @@ const KhoaHocTTS = (function () {
       for (let i = 0; i< chunks.length; i++) {
         if (isStoppedByUser) break;
         const plainChunk = chuanHoaVanBanThuan(chunks[i])
-          .replace(/\n+/g,'.')
-          .replace(/\s*=\s*/g,'bằng')
+          .replace(/\n+/g, '. ')
+          .replace(/\s*=\s*/g, ' bằng ')
           .replace(/\s+/g,' ')
           .trim();
         const ssmlString = taoChuoiSSML(chunks[i]);

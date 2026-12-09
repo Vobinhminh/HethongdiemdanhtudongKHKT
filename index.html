@@ -1460,8 +1460,8 @@
   <!-- MÃ XỬ LÝ LOGIC ỨNG DỤNG -->
   <!-- ===================================================================== -->
   <script>
-    const DEFAULT_SYSTEM_GAS_URL ="https://script.google.com/macros/s/AKfycby20RlZnY6m3h594868CCCeTQyRdO8y-B-dCyR6c_1rUx8h-ZSKfIDbUYtqAnpSI6TnEA/exec";
-    const CHATBOX_WEB_APP_URL ="https://script.google.com/macros/s/AKfycbzT6CjFGZKhvPzhYPjluP5clgIFUcLmofEYq2ZuTLJPGes8bZClB73Z9ajk2h2-AaqX/exec";
+    const DEFAULT_SYSTEM_GAS_URL ="https://script.google.com/macros/s/AKfycbzUFf7yvQjmybdHiOm3XelPVEjZquqRySKRVn0YelCnQSLqveXjGa4wDxJBZNqrQWqc/exec";
+    const CHATBOX_WEB_APP_URL ="https://script.google.com/macros/s/AKfycbx02kB06Al3hnZPLqh6fPfZn3SywU8Ivqy84j9cIrh2pl859M1VkDo8gQKsPZiZ-Kn1oQ/exec";
     const FACE_MODEL_URL ="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model";
 
     const APP_STATE = {
@@ -1517,7 +1517,7 @@
     const SILENT_QUEUE_STORAGE_KEY = "HTDD_SILENT_LOG_QUEUE_V1";
     const MONITOR_CACHE_STORAGE_KEY = "HTDD_MONITOR_CACHE_V1";
     const LEAVE_CACHE_STORAGE_KEY = "HTDD_LEAVE_CACHE_V1";
-    const STATS_CACHE_STORAGE_KEY = "HTDD_STATS_CACHE_V1";
+    const STATS_CACHE_STORAGE_KEY = "HTDD_STATS_CACHE_V2";
     const IN_FLIGHT_GAS_REQUESTS = new Map();
     const DEDUPABLE_READ_ACTIONS = new Set([
       "getAppInitData",
@@ -3076,7 +3076,7 @@
       }, 450);
     }
 
-    function buildWorkspaceTabs() {
+    function buildWorkspaceTabs(skipSwitch = false) {
       const u = APP_STATE.currentUser;
       const nav = document.getElementById("workspaceNavTabs");
       const tabs = [];
@@ -3113,7 +3113,7 @@
         </button>
       `).join("");
 
-      if (tabs.length >0) {
+      if (!skipSwitch && tabs.length >0) {
         switchWorkspaceTab(tabs[0].id);
       }
     }
@@ -3221,22 +3221,33 @@
           freshStudents.forEach((s, idx) => {
             const k = String(s.maHS || `${s.name}_${idx}`);
             if (Array.isArray(s.faceDescriptor) && s.faceDescriptor.length >= 64) {
-              descByKey.set(k, s.faceDescriptor);
+              descByKey.set(k, {
+                mean: s.faceDescriptor,
+                angles: Array.isArray(s.faceDescriptorAngles) ? s.faceDescriptorAngles : []
+              });
             }
           });
           const updatedDescriptors = [];
           APP_STATE.attendance.students.forEach((st, idx) => {
             const k = String(st.maHS || `${st.name}_${idx}`);
             if (descByKey.has(k)) {
-              st.faceDescriptor = descByKey.get(k);
+              const info = descByKey.get(k);
+              st.faceDescriptor = info.mean;
+              st.faceDescriptorAngles = info.angles;
               st.hasFaceSample = true;
             }
             if (Array.isArray(st.faceDescriptor) && st.faceDescriptor.length >= 64) {
+              const angleVectors = Array.isArray(st.faceDescriptorAngles)
+                ? st.faceDescriptorAngles
+                    .filter(a => Array.isArray(a) && a.length >= 64)
+                    .map(a => new Float32Array(a))
+                : [];
               updatedDescriptors.push({
                 key: k,
                 maHS: String(st.maHS || ""),
                 name: st.name,
-                vector: new Float32Array(st.faceDescriptor)
+                vector: new Float32Array(st.faceDescriptor),
+                angleVectors
               });
             }
           });
@@ -3574,8 +3585,11 @@
           clearLocalAttendanceEditCount(dateStr, session, className, subject);
           if (curUserForEdit && curUserForEdit.type === "STUDENT" && curUserForEdit.isOfficer && curUserForEdit.officerLockedAfterAttendance) {
             clearLocalOfficerLockForUser(curUserForEdit, className);
+            buildWorkspaceTabs(true);
             const tabEl = document.getElementById("wsTab_ATTENDANCE");
-            if (tabEl) tabEl.textContent = "Điểm Danh Lớp";
+            if (tabEl) {
+              tabEl.className = "ws-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-blue-600 to-navy-800 text-white shadow-md shadow-blue-600/25 transition";
+            }
           }
         }
         const localEditCount = alreadySubmittedOnce ? readLocalAttendanceEditCount(dateStr, session, className, subject) : 0;
@@ -4490,11 +4504,17 @@ function renderAttendanceStudentList() {
         const descriptors = [];
         APP_STATE.attendance.students.forEach((st, idx) =>{
           if (Array.isArray(st.faceDescriptor) && st.faceDescriptor.length >= 64) {
+            const angleVectors = Array.isArray(st.faceDescriptorAngles)
+              ? st.faceDescriptorAngles
+                  .filter(a => Array.isArray(a) && a.length >= 64)
+                  .map(a => new Float32Array(a))
+              : [];
             descriptors.push({
               key: String(st.maHS ||`${st.name}_${idx}`),
               maHS: String(st.maHS ||""),
               name: st.name,
-              vector: new Float32Array(st.faceDescriptor)
+              vector: new Float32Array(st.faceDescriptor),
+              angleVectors
             });
           }
         });
@@ -4533,7 +4553,7 @@ function renderAttendanceStudentList() {
 
         aiLoopActive = true;
         aiLastCandidate = { key:"", hits: 0 };
-        const detectorOptions = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.55 });
+        const detectorOptions = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.65 });
 
         const runDetectionLoop = async () =>{
           if (!aiLoopActive || !APP_STATE.aiStream) return;
@@ -4564,18 +4584,40 @@ function renderAttendanceStudentList() {
               let labelText ="Đang nhận diện...";
               let boxColor ="#f59e0b";
 
-              if (APP_STATE.aiClassDescriptors.length >0) {
+              const detScore = (det.detection && typeof det.detection.score === "number") ? det.detection.score : 1;
+              const minFacePx = Math.max(72, Math.round(Math.min(displaySize.width, displaySize.height) * 0.18));
+              if (box.width < minFacePx || box.height < minFacePx || detScore < 0.65) {
+                aiLastCandidate = { key:"", hits: 0 };
+                boxColor = "#f59e0b";
+                labelText = "Đưa mặt lại gần & rõ hơn...";
+              } else if (APP_STATE.aiClassDescriptors.length >0) {
                 let best = null;
                 let minDist = 999;
+                let secondMinDist = 999;
                 for (const item of APP_STATE.aiClassDescriptors) {
-                  const dist = faceapi.euclideanDistance(det.descriptor, item.vector);
-                  if (dist< minDist) {
+                  const meanDist = faceapi.euclideanDistance(det.descriptor, item.vector);
+                  let dist = meanDist;
+                  if (Array.isArray(item.angleVectors) && item.angleVectors.length > 0) {
+                    let bestAngleDist = 999;
+                    for (const angVec of item.angleVectors) {
+                      const dAng = faceapi.euclideanDistance(det.descriptor, angVec);
+                      if (dAng < bestAngleDist) bestAngleDist = dAng;
+                    }
+                    dist = Math.min(bestAngleDist, meanDist * 1.03);
+                  }
+                  if (dist < minDist) {
+                    secondMinDist = minDist;
                     minDist = dist;
                     best = item;
+                  } else if (dist < secondMinDist) {
+                    secondMinDist = dist;
                   }
                 }
 
-                if (best && minDist<= 0.44) {
+                const hasMultipleSamples = APP_STATE.aiClassDescriptors.length >= 2;
+                const marginOk = !hasMultipleSamples || ((secondMinDist - minDist) >= 0.045);
+
+                if (best && minDist <= 0.37 && marginOk) {
                   const curStatus = APP_STATE.attendance.statusMap[best.key];
                   if (curStatus && curStatus.status ==="PRESENT") {
                     boxColor ="#06b6d4";
@@ -4588,19 +4630,21 @@ function renderAttendanceStudentList() {
                       aiLastCandidate = { key: best.key, hits: 1 };
                     }
 
-                    if (aiLastCandidate.hits >= 2) {
+                    if (aiLastCandidate.hits >= 3) {
                       boxColor ="#10b981";
                       labelText =`✓ ${best.name} (${((1 - minDist) * 100).toFixed(0)}%)`;
                       feedback.textContent =`✓ Đã quét mặt: ${best.name} → CÓ MẶT • Sai số: ${minDist.toFixed(3)}`;
                       handleAutoCheckinMatch(best.maHS || best.name,"AI");
                       aiLastCandidate = { key:"", hits: 0 };
                     } else {
-                      labelText =`Giữ yên: ${best.name}...`;
+                      labelText =`Đang xác thực (${aiLastCandidate.hits}/3): ${best.name}...`;
                     }
                   }
                 } else {
                   aiLastCandidate = { key:"", hits: 0 };
-                  labelText ="Chưa khớp dữ liệu lớp";
+                  labelText = (best && minDist <= 0.42 && !marginOk)
+                    ? "Chưa đủ độ phân biệt, giữ yên..."
+                    : "Chưa khớp dữ liệu lớp";
                 }
               } else {
                 const nowMs = Date.now();
@@ -5275,7 +5319,7 @@ function renderAttendanceStudentList() {
         document.getElementById("statsPanelSubtitle").textContent ="Chọn lớp và khoảng ngày cần trích xuất báo cáo";
       }
 
-      runStatisticsQuery();
+      runStatisticsQuery({ forceRefresh: true });
     }
 
     function renderStatisticsRows(rows) {

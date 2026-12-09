@@ -369,7 +369,7 @@
     // =========================================================================
     // 0. ĐỒNG BỘ ENDPOINT GAS & CẤU HÌNH TỐI ƯU HIỆU NĂNG ĐA ĐIỆN THOẠI
     // =========================================================================
-    const DEFAULT_SCRIPT_ID ="AKfycby20RlZnY6m3h594868CCCeTQyRdO8y-B-dCyR6c_1rUx8h-ZSKfIDbUYtqAnpSI6TnEA";
+    const DEFAULT_SCRIPT_ID ="AKfycbzUFf7yvQjmybdHiOm3XelPVEjZquqRySKRVn0YelCnQSLqveXjGa4wDxJBZNqrQWqc";
     const DEFAULT_SYSTEM_GAS_URL =`https://script.google.com/macros/s/${DEFAULT_SCRIPT_ID}/exec`;
     const FACE_MODEL_URL ="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model";
 
@@ -438,7 +438,6 @@
     let captureStep = 0;
     let capturedPhotos = [null, null, null];
     let stableFramesCount = 0;
-    const REQUIRED_STABLE_FRAMES = DEVICE_PROFILE.requiredStableFrames;
     let isCapturingCooldown = false;
 
     let cameraObj = null;
@@ -2062,8 +2061,8 @@
 
       const descriptors = [];
       const detectorOptions = new faceapi.TinyFaceDetectorOptions({
-        inputSize: DEVICE_PROFILE.isLowEnd ? 224 : 320,
-        scoreThreshold: 0.45
+        inputSize: DEVICE_PROFILE.isLowEnd ? 320 : 416,
+        scoreThreshold: 0.6
       });
 
       for (let i = 0; i< photoDataUrls.length; i++) {
@@ -2286,7 +2285,6 @@
     }
 
     checkAppUpdate();
-    window.addEventListener("load", checkAppUpdate);
     setInterval(checkAppUpdate, 5 * 60 * 1000);
   </script>
 </body>
