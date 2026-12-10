@@ -881,14 +881,28 @@
                 </select>
               </div>
               <div>
-                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Từ ngày</label>
-                <input type="date" id="statsStartDate" onchange="runStatisticsQuery({ forceRefresh: false })"
-                       class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"/>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tháng</label>
+                <select id="statsMonthSelect" onchange="runStatisticsQuery({ forceRefresh: false })"
+                        class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-navy-900">
+                  <option value="1">Tháng 1</option>
+                  <option value="2">Tháng 2</option>
+                  <option value="3">Tháng 3</option>
+                  <option value="4">Tháng 4</option>
+                  <option value="5">Tháng 5</option>
+                  <option value="6">Tháng 6</option>
+                  <option value="7">Tháng 7</option>
+                  <option value="8">Tháng 8</option>
+                  <option value="9">Tháng 9</option>
+                  <option value="10">Tháng 10</option>
+                  <option value="11">Tháng 11</option>
+                  <option value="12">Tháng 12</option>
+                </select>
               </div>
               <div>
-                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Đến ngày</label>
-                <input type="date" id="statsEndDate" onchange="runStatisticsQuery({ forceRefresh: false })"
-                       class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"/>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Năm</label>
+                <select id="statsYearSelect" onchange="runStatisticsQuery({ forceRefresh: false })"
+                        class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-navy-900">
+                </select>
               </div>
               <button type="button" id="btnRunStatsQuery" onclick="runStatisticsQuery({ forceRefresh: true })"
                       class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-bold shadow-sm transition">
@@ -930,7 +944,6 @@
               <span>Lớp: <strong id="sddMetaClass" class="text-slate-900">--</strong></span>
               <span>Giáo viên chủ nhiệm: <strong id="sddMetaGvcn" class="text-slate-900">--</strong></span>
               <span>Quyền hạn: <strong id="sddMetaRole" class="text-emerald-700">--</strong></span>
-              <span id="sddSyncStatus" class="ml-auto text-[11px] font-semibold text-emerald-700">Tự động đồng bộ điểm danh & duyệt phép</span>
             </div>
 
             <div class="so-diem-danh-wrap">
@@ -949,7 +962,7 @@
               <span><strong class="text-sky-700">SP / CP / SPCP</strong>: Vắng có phép (Sáng / Chiều / Cả ngày)</span>
               <span><strong class="text-rose-700">SK / CK / SKCK</strong>: Vắng không phép (Sáng / Chiều / Cả ngày)</span>
               <span><strong class="text-amber-700">T</strong>: Đi trễ</span>
-              <span><strong class="text-orange-700">BT</strong>: Bỏ tiết</span>
+              <span><strong class="text-orange-700">B / B&lt;tiết&gt;</strong>: Bỏ tiết (B = tất cả, B4 = bỏ tiết 4)</span>
               <span><strong class="text-purple-700">ĐP</strong>: Mang ĐT / Đồng phục</span>
               <span class="text-slate-500 italic">(Chạm vào ô có dấu góc xanh để xem chi tiết)</span>
             </div>
@@ -5458,14 +5471,52 @@ function renderAttendanceStudentList() {
       return `${p.yyyy}-${p.mm}-${p.dd}`;
     }
 
+    function ensureStatsYearOptions(centerYear) {
+      const yrSel = document.getElementById("statsYearSelect");
+      if (!yrSel) return;
+      const curY = Number(centerYear) || Number(getVietnamDateParts(new Date()).yyyy);
+      if (yrSel.options.length === 0) {
+        for (let y = curY - 2; y <= curY + 1; y++) {
+          const opt = document.createElement("option");
+          opt.value = String(y);
+          opt.textContent = `Năm ${y}`;
+          yrSel.appendChild(opt);
+        }
+      } else if (!Array.from(yrSel.options).some(o => Number(o.value) === curY)) {
+        const opt = document.createElement("option");
+        opt.value = String(curY);
+        opt.textContent = `Năm ${curY}`;
+        yrSel.appendChild(opt);
+      }
+    }
+
+    function getStatsMonthRange() {
+      const p = getVietnamDateParts(new Date());
+      const mSel = document.getElementById("statsMonthSelect");
+      const ySel = document.getElementById("statsYearSelect");
+      const month = Number(mSel && mSel.value) || Number(p.mm);
+      const year = Number(ySel && ySel.value) || Number(p.yyyy);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const mmStr = String(month).padStart(2, "0");
+      return {
+        month,
+        year,
+        daysInMonth,
+        start: `${year}-${mmStr}-01`,
+        end: `${year}-${mmStr}-${String(daysInMonth).padStart(2, "0")}`
+      };
+    }
+
     function setDefaultDates() {
       const p = getVietnamDateParts(new Date());
       const todayIso = `${p.yyyy}-${p.mm}-${p.dd}`;
-      const firstDayIso = `${p.yyyy}-${p.mm}-01`;
-
       document.getElementById("leaveDateInput").value = todayIso;
-      document.getElementById("statsStartDate").value = firstDayIso;
-      document.getElementById("statsEndDate").value = todayIso;
+
+      ensureStatsYearOptions(Number(p.yyyy));
+      const mSel = document.getElementById("statsMonthSelect");
+      const ySel = document.getElementById("statsYearSelect");
+      if (mSel) mSel.value = String(Number(p.mm));
+      if (ySel) ySel.value = String(Number(p.yyyy));
     }
 
     function switchStatsViewMode(mode) {
@@ -5534,6 +5585,7 @@ function renderAttendanceStudentList() {
       let hasSP = false, hasCP = false;
       let hasSK = false, hasCK = false;
       let hasTre = false, hasBT = false, hasDP = false;
+      const btPeriods = [];
 
       dayRecords.forEach(rec => {
         const sess = String(rec.session || "").toLowerCase();
@@ -5553,6 +5605,11 @@ function renderAttendanceStudentList() {
           hasTre = true;
         } else if (cat === "BT") {
           hasBT = true;
+          if (Array.isArray(rec.periods)) {
+            rec.periods.forEach(p => {
+              if (p && !btPeriods.includes(p)) btPeriods.push(p);
+            });
+          }
         } else if (cat === "DP") {
           hasDP = true;
         }
@@ -5572,7 +5629,10 @@ function renderAttendanceStudentList() {
       }
 
       if (hasTre) tokens.push("T");
-      if (hasBT) tokens.push("BT");
+      if (hasBT) {
+        btPeriods.sort((a, b) => Number(a) - Number(b));
+        tokens.push(btPeriods.length > 0 ? `B${btPeriods.join(",")}` : "B");
+      }
       if (hasDP) tokens.push("ĐP");
 
       let textCls = "text-slate-800";
@@ -5646,15 +5706,10 @@ function renderAttendanceStudentList() {
 
       const u = APP_STATE.currentUser || {};
       const cls = u.type === "STUDENT" ? (u.className || "") : (document.getElementById("statsClassSelect")?.value || "");
-      const startIso = document.getElementById("statsStartDate")?.value || "";
-      const endIso = document.getElementById("statsEndDate")?.value || "";
-      const refParts = parseStatsDateParts(endIso || startIso) || (() => {
-        const p = getVietnamDateParts(new Date());
-        return { day: Number(p.dd), month: Number(p.mm), year: Number(p.yyyy) };
-      })();
-      const targetYear = refParts.year;
-      const targetMonth = refParts.month;
-      const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+      const rangeInfo = getStatsMonthRange();
+      const targetYear = rangeInfo.year;
+      const targetMonth = rangeInfo.month;
+      const daysInMonth = rangeInfo.daysInMonth;
       const vnToday = getVietnamDateParts(new Date());
       const todayD = Number(vnToday.dd), todayM = Number(vnToday.mm), todayY = Number(vnToday.yyyy);
 
@@ -5715,9 +5770,29 @@ function renderAttendanceStudentList() {
       }
 
       // Gom dữ liệu vi phạm / điểm danh vào roster
-      let sumVP = 0, sumVK = 0, sumTre = 0, sumBT = 0, sumDP = 0;
+      const extractBaseNameAndPeriods = (rawName, rawViolation) => {
+        let baseName = String(rawName || "").trim();
+        const periods = [];
+        const extractPeriodsFrom = (txt) => {
+          const m = String(txt || "").match(/\(\s*Tiết\s*([0-9,\s]+)\s*\)/i);
+          if (m && m[1]) {
+            m[1].split(",").map(s => s.trim()).filter(Boolean).forEach(p => {
+              if (!periods.includes(p)) periods.push(p);
+            });
+          }
+        };
+        extractPeriodsFrom(baseName);
+        extractPeriodsFrom(rawViolation);
+        baseName = baseName.replace(/\s*\(\s*Tiết\s*[0-9,\s]+\s*\)\s*$/i, "").trim();
+        baseName = baseName.replace(/\s+trễ\s+.+$/i, "").trim();
+        return { baseName, periods };
+      };
+
+      let sumVP = 0, sumVK = 0, sumBT = 0, sumTre = 0, sumDP = 0;
       safeRows.forEach(r => {
-        const stName = r.studentName || r.name || "";
+        const rawStName = r.studentName || r.name || "";
+        const { baseName, periods } = extractBaseNameAndPeriods(rawStName, r.violation);
+        const stName = baseName || rawStName;
         const stId = r.maHS || "";
         let entry = null;
         if (stId && seenKeys.has(`ID:${String(stId).trim()}`)) {
@@ -5730,6 +5805,10 @@ function renderAttendanceStudentList() {
         if (!entry) return;
 
         const clsInfo = classifyViolationRecord(r.violation);
+        const detailLabel = (clsInfo.category === "BT" && periods.length > 0 && !/tiết/i.test(clsInfo.label))
+          ? `${clsInfo.label} (Tiết ${periods.join(", ")})`
+          : clsInfo.label;
+
         if (clsInfo.category === "VP") { entry.vp++; sumVP++; }
         else if (clsInfo.category === "VK") { entry.vk++; sumVK++; }
         else if (clsInfo.category === "TRE") { entry.tre++; sumTre++; }
@@ -5740,7 +5819,7 @@ function renderAttendanceStudentList() {
           date: r.date || "",
           session: r.session || "",
           subject: r.subject || "Chung",
-          label: clsInfo.label,
+          label: detailLabel,
           category: clsInfo.category
         });
 
@@ -5751,8 +5830,9 @@ function renderAttendanceStudentList() {
             date: r.date || "",
             session: r.session || "",
             subject: r.subject || "Chung",
-            label: clsInfo.label,
-            category: clsInfo.category
+            label: detailLabel,
+            category: clsInfo.category,
+            periods
           });
         }
       });
@@ -5882,8 +5962,8 @@ function renderAttendanceStudentList() {
       const u = APP_STATE.currentUser;
       if (!u) return;
       const { className = "", dateStr = "", silent = true } = opts || {};
-      const startEl = document.getElementById("statsStartDate");
-      const endEl = document.getElementById("statsEndDate");
+      const mSel = document.getElementById("statsMonthSelect");
+      const ySel = document.getElementById("statsYearSelect");
       const clsSelect = document.getElementById("statsClassSelect");
 
       if (className && clsSelect && u.type !== "STUDENT") {
@@ -5891,16 +5971,12 @@ function renderAttendanceStudentList() {
         if (hasOpt) clsSelect.value = className;
       }
 
-      if (dateStr && startEl && endEl) {
+      if (dateStr && mSel && ySel) {
         const dp = parseStatsDateParts(dateStr);
         if (dp) {
-          const iso = `${dp.year}-${String(dp.month).padStart(2, "0")}-${String(dp.day).padStart(2, "0")}`;
-          if (!startEl.value || iso < startEl.value) {
-            startEl.value = `${dp.year}-${String(dp.month).padStart(2, "0")}-01`;
-          }
-          if (!endEl.value || iso > endEl.value) {
-            endEl.value = iso;
-          }
+          ensureStatsYearOptions(dp.year);
+          ySel.value = String(dp.year);
+          mSel.value = String(dp.month);
         }
       }
 
@@ -5914,12 +5990,7 @@ function renderAttendanceStudentList() {
       if (!u) return;
       const forceRefresh = Boolean(options && options.forceRefresh);
       const background = Boolean(options && options.background);
-      const start = document.getElementById("statsStartDate").value;
-      const end = document.getElementById("statsEndDate").value;
-      if (start && end && start > end) {
-        showToast("Ngày bắt đầu không được lớn hơn ngày kết thúc!", "warning");
-        return;
-      }
+      const { start, end } = getStatsMonthRange();
       const tbodyM = document.getElementById("statsMatrixBody");
       const tbodyS = document.getElementById("statsSummaryBody");
       const cls = u.type === "STUDENT" ? u.className : document.getElementById("statsClassSelect").value;
@@ -5981,10 +6052,7 @@ function renderAttendanceStudentList() {
 
         APP_STATE.statsQueryCache[cacheKey] = rows;
         APP_STATE.statsNeedsRefresh = false;
-        const pNow = getVietnamDateParts(new Date());
-        APP_STATE.lastStatsSyncTime = `${pNow.hh}:${pNow.mi}:${pNow.ss}`;
-        const syncEl = document.getElementById("sddSyncStatus");
-        if (syncEl) syncEl.textContent = `Đã đồng bộ lúc ${APP_STATE.lastStatsSyncTime}`;
+
         writeJsonCacheBucket(STATS_CACHE_STORAGE_KEY, APP_STATE.statsQueryCache, 24);
         if (reqSeq === APP_STATE.statsLoadSeq) {
           renderStatisticsRows(rows, students);
@@ -6006,13 +6074,8 @@ function renderAttendanceStudentList() {
         showToast("Chưa có dữ liệu thống kê để xuất!", "warning");
         return;
       }
-      const startIso = document.getElementById("statsStartDate")?.value || "";
-      const endIso = document.getElementById("statsEndDate")?.value || "";
-      const refParts = parseStatsDateParts(endIso || startIso) || (() => {
-        const p = getVietnamDateParts(new Date());
-        return { day: Number(p.dd), month: Number(p.mm), year: Number(p.yyyy) };
-      })();
-      const daysInMonth = new Date(refParts.year, refParts.month, 0).getDate();
+      const rangeInfo = getStatsMonthRange();
+      const daysInMonth = rangeInfo.daysInMonth;
 
       let csv = "\uFEFF";
       if (APP_STATE.statsViewMode === "MATRIX") {
