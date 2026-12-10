@@ -263,6 +263,80 @@
       border-color: #475569 !important;
       color: #cbd5e1 !important;
     }
+  
+    /* Sổ điểm danh tháng (Ma trận) */
+    .so-diem-danh-wrap {
+      border: 1px solid #cbd5e1;
+      border-radius: 0.75rem;
+      overflow: auto;
+      max-height: 68vh;
+      background: #ffffff;
+    }
+    .so-diem-danh-table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: max-content;
+      min-width: 100%;
+      font-size: 12px;
+    }
+    .so-diem-danh-table th,
+    .so-diem-danh-table td {
+      border-right: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 4px 6px;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    .so-diem-danh-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #f8fafc;
+      color: #0f172a;
+      font-weight: 700;
+      text-align: center;
+    }
+    .so-diem-danh-table thead tr.sdd-row-2 th {
+      top: 26px;
+      z-index: 20;
+    }
+    .sdd-sticky-col-1 { position: sticky; left: 0; z-index: 15; background: #ffffff; min-width: 40px; text-align: center; }
+    .sdd-sticky-col-2 { position: sticky; left: 40px; z-index: 15; background: #ffffff; min-width: 96px; text-align: center; }
+    .sdd-sticky-col-3 { position: sticky; left: 136px; z-index: 15; background: #ffffff; min-width: 175px; text-align: left; box-shadow: 2px 0 4px -2px rgba(15, 23, 42, 0.12); }
+    .so-diem-danh-table thead th.sdd-sticky-col-1,
+    .so-diem-danh-table thead th.sdd-sticky-col-2,
+    .so-diem-danh-table thead th.sdd-sticky-col-3 {
+      z-index: 30;
+      background: #f1f5f9;
+    }
+    .sdd-col-sat { background-color: #fef9c3 !important; }
+    .sdd-col-sun { background-color: #ffe4e6 !important; }
+    .sdd-col-today { background-color: #dcfce7 !important; }
+    .sdd-day-cell {
+      min-width: 38px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 11px;
+      position: relative;
+      cursor: default;
+    }
+    .sdd-cell-noted {
+      cursor: pointer;
+    }
+    .sdd-cell-noted::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      border-top: 6px solid #16a34a;
+      border-right: 6px solid transparent;
+    }
+    .so-diem-danh-table tbody tr:hover td:not(.sdd-col-sat):not(.sdd-col-sun):not(.sdd-col-today) {
+      background-color: #eff6ff;
+    }
+
   </style>
 </head>
 <body class="antialiased flex flex-col">
@@ -789,63 +863,139 @@
       </div>
 
       <!-- ================================================================= -->
-      <!-- BẢNG C: THỐNG KÊ CHUYÊN CẦN & LỊCH SỬ VI PHẠM -->
+      <!-- BẢNG C: THỐNG KÊ CHUYÊN CẦN & SỔ ĐIỂM DANH THÁNG -->
       <!-- ================================================================= -->
-      <div id="panelStats"class="hidden space-y-4">
-        <div class="glass-card rounded-2xl p-5 sm:p-6">
+      <div id="panelStats" class="hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 sm:p-6">
           <div class="flex flex-wrap items-end justify-between gap-3 pb-4 border-b border-slate-200">
             <div>
-              <h3 id="statsPanelTitle"class="font-extrabold text-lg text-slate-900">Thống Kê Chuyên Cần & Vi Phạm</h3>
-              <p id="statsPanelSubtitle"class="text-xs text-slate-500">Tra cứu dữ liệu theo khoảng thời gian</p>
+              <h3 id="statsPanelTitle" class="font-extrabold text-lg text-slate-900">Sổ Điểm Danh & Thống Kê Chuyên Cần</h3>
+              <p id="statsPanelSubtitle" class="text-xs text-slate-500">Tra cứu dữ liệu theo khoảng thời gian</p>
             </div>
 
             <div class="flex flex-wrap items-end gap-2.5">
-              <div id="statsClassFilterWrapper"class="hidden">
+              <div id="statsClassFilterWrapper" class="hidden">
                 <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Chọn Lớp</label>
-                <select id="statsClassSelect"
+                <select id="statsClassSelect" onchange="runStatisticsQuery({ forceRefresh: false })"
                         class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-navy-900">
                 </select>
               </div>
               <div>
                 <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Từ ngày</label>
-                <input type="date"id="statsStartDate"
+                <input type="date" id="statsStartDate" onchange="runStatisticsQuery({ forceRefresh: false })"
                        class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"/>
               </div>
               <div>
                 <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Đến ngày</label>
-                <input type="date"id="statsEndDate"
+                <input type="date" id="statsEndDate" onchange="runStatisticsQuery({ forceRefresh: false })"
                        class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"/>
               </div>
               <button type="button" id="btnRunStatsQuery" onclick="runStatisticsQuery({ forceRefresh: true })"
                       class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-bold shadow-sm transition">
                  Tra cứu
               </button>
-              <button type="button"onclick="exportStatsToCsv()"
+              <button type="button" onclick="exportStatsToCsv()"
                       class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow transition">
                  Xuất Tệp CSV
               </button>
             </div>
           </div>
 
-          <div class="overflow-x-auto mt-4">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="bg-slate-100 text-slate-700 text-xs uppercase">
-                  <th class="py-2.5 px-3 rounded-tl-xl font-bold">Ngày</th>
-                  <th class="py-2.5 px-3 font-bold">Ca học</th>
-                  <th class="py-2.5 px-3 font-bold">Môn học</th>
-                  <th class="py-2.5 px-3 font-bold">Lớp</th>
-                  <th id="statsColStudentHeader"class="py-2.5 px-3 font-bold">Học sinh</th>
-                  <th class="py-2.5 px-3 rounded-tr-xl font-bold">Nội dung ghi nhận</th>
-                </tr>
-              </thead>
-              <tbody id="statsTableBody"class="divide-y divide-slate-100 text-xs sm:text-sm">
-                <tr>
-                  <td colspan="6"class="py-8 text-center text-slate-400">Nhấn"Tra cứu"để xem dữ liệu thống kê</td>
-                </tr>
-              </tbody>
-            </table>
+          <!-- Thanh chuyển chế độ xem & Tóm tắt nhanh -->
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+              <button type="button" id="btnStatsModeMatrix" onclick="switchStatsViewMode('MATRIX')"
+                      class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-navy-800 text-white shadow-sm">
+                Sổ Điểm Danh Tháng
+              </button>
+              <button type="button" id="btnStatsModeSummary" onclick="switchStatsViewMode('SUMMARY')"
+                      class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                Bảng Thống Kê Tổng Hợp
+              </button>
+            </div>
+
+            <div id="statsQuickKpiStrip" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+              <span class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 border border-sky-200">VP: <span id="kpiTotalVP">0</span></span>
+              <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200">VK: <span id="kpiTotalVK">0</span></span>
+              <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">Đi trễ: <span id="kpiTotalTre">0</span></span>
+              <span class="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-800 border border-orange-200">Bỏ tiết: <span id="kpiTotalBT">0</span></span>
+              <span class="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-800 border border-purple-200">ĐP / ĐT: <span id="kpiTotalDP">0</span></span>
+            </div>
           </div>
+
+          <!-- CHẾ ĐỘ 1: SỔ ĐIỂM DANH THÁNG (MA TRẬN NGÀY) -->
+          <div id="statsMatrixView" class="mt-4 space-y-2.5">
+            <div id="statsMatrixHeaderMeta" class="flex flex-wrap items-center gap-x-5 gap-y-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+              <span class="font-extrabold text-navy-900 uppercase" id="sddMetaTitle">SỔ ĐIỂM DANH</span>
+              <span>Lớp: <strong id="sddMetaClass" class="text-slate-900">--</strong></span>
+              <span>Giáo viên chủ nhiệm: <strong id="sddMetaGvcn" class="text-slate-900">--</strong></span>
+              <span>Quyền hạn: <strong id="sddMetaRole" class="text-emerald-700">--</strong></span>
+              <span id="sddSyncStatus" class="ml-auto text-[11px] font-semibold text-emerald-700">Tự động đồng bộ điểm danh & duyệt phép</span>
+            </div>
+
+            <div class="so-diem-danh-wrap">
+              <table id="statsMatrixTable" class="so-diem-danh-table">
+                <thead id="statsMatrixHead"></thead>
+                <tbody id="statsMatrixBody">
+                  <tr>
+                    <td colspan="10" class="py-8 text-center text-slate-400">Nhấn "Tra cứu" để hiển thị Sổ điểm danh tháng</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+              <span class="font-bold text-slate-800">Ký hiệu:</span>
+              <span><strong class="text-sky-700">SP / CP / SPCP</strong>: Vắng có phép (Sáng / Chiều / Cả ngày)</span>
+              <span><strong class="text-rose-700">SK / CK / SKCK</strong>: Vắng không phép (Sáng / Chiều / Cả ngày)</span>
+              <span><strong class="text-amber-700">T</strong>: Đi trễ</span>
+              <span><strong class="text-orange-700">BT</strong>: Bỏ tiết</span>
+              <span><strong class="text-purple-700">ĐP</strong>: Mang ĐT / Đồng phục</span>
+              <span class="text-slate-500 italic">(Chạm vào ô có dấu góc xanh để xem chi tiết)</span>
+            </div>
+          </div>
+
+          <!-- CHẾ ĐỘ 2: BẢNG THỐNG KÊ TỔNG HỢP THEO HỌC SINH -->
+          <div id="statsSummaryView" class="hidden mt-4">
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 text-[11px] sm:text-xs uppercase border-b border-slate-200">
+                    <th class="py-2.5 px-3 font-bold text-center w-12">STT</th>
+                    <th class="py-2.5 px-3 font-bold text-center">Mã HS</th>
+                    <th class="py-2.5 px-3 font-bold">Họ và tên</th>
+                    <th class="py-2.5 px-3 font-bold text-center text-sky-800">VP (lần)</th>
+                    <th class="py-2.5 px-3 font-bold text-center text-rose-800">VK (lần)</th>
+                    <th class="py-2.5 px-3 font-bold text-center text-amber-800">Đi trễ (lần)</th>
+                    <th class="py-2.5 px-3 font-bold text-center text-orange-800">Bỏ tiết (lần)</th>
+                    <th class="py-2.5 px-3 font-bold text-center text-purple-800">ĐP / ĐT (lần)</th>
+                    <th class="py-2.5 px-3 font-bold text-center">Tổng lượt</th>
+                    <th class="py-2.5 px-3 font-bold">Chi tiết ghi nhận</th>
+                  </tr>
+                </thead>
+                <tbody id="statsSummaryBody" class="divide-y divide-slate-100 text-xs sm:text-sm bg-white">
+                  <tr>
+                    <td colspan="10" class="py-8 text-center text-slate-400">Nhấn "Tra cứu" để xem bảng thống kê tổng hợp</td>
+                  </tr>
+                </tbody>
+                <tfoot id="statsSummaryFoot" class="bg-slate-50 border-t-2 border-slate-200 text-xs font-extrabold text-slate-800"></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal xem chi tiết ô Sổ điểm danh -->
+      <div id="statsCellDetailModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4" onclick="if(event.target===this) closeStatsCellModal()">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-5 space-y-3">
+          <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div>
+              <h4 id="statsCellModalTitle" class="font-extrabold text-sm text-navy-900">Chi tiết ghi nhận</h4>
+              <p id="statsCellModalSubtitle" class="text-xs text-slate-500">--</p>
+            </div>
+            <button type="button" onclick="closeStatsCellModal()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600">Đóng</button>
+          </div>
+          <div id="statsCellModalBody" class="space-y-2 max-h-72 overflow-y-auto text-xs"></div>
         </div>
       </div>
 
@@ -1460,8 +1610,8 @@
   <!-- MÃ XỬ LÝ LOGIC ỨNG DỤNG -->
   <!-- ===================================================================== -->
   <script>
-    const DEFAULT_SYSTEM_GAS_URL ="https://script.google.com/macros/s/AKfycby20RlZnY6m3h594868CCCeTQyRdO8y-B-dCyR6c_1rUx8h-ZSKfIDbUYtqAnpSI6TnEA/exec";
-    const CHATBOX_WEB_APP_URL ="https://script.google.com/macros/s/AKfycbzT6CjFGZKhvPzhYPjluP5clgIFUcLmofEYq2ZuTLJPGes8bZClB73Z9ajk2h2-AaqX/exec";
+    const DEFAULT_SYSTEM_GAS_URL ="https://script.google.com/macros/s/AKfycbzUFf7yvQjmybdHiOm3XelPVEjZquqRySKRVn0YelCnQSLqveXjGa4wDxJBZNqrQWqc/exec";
+    const CHATBOX_WEB_APP_URL ="https://script.google.com/macros/s/AKfycbx02kB06Al3hnZPLqh6fPfZn3SywU8Ivqy84j9cIrh2pl859M1VkDo8gQKsPZiZ-Kn1oQ/exec";
     const FACE_MODEL_URL ="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model";
 
     const APP_STATE = {
@@ -1494,6 +1644,10 @@
       aiClassDescriptors: [],
       pendingLateStudentKey: null,
       lastStatsRows: [],
+      lastStatsStudents: [],
+      statsViewMode: "MATRIX",
+      statsNeedsRefresh: false,
+      lastStatsSyncTime: "",
       adminConfigDraft: null,
       studentListCache: {},
       attendanceSheetCache: {},
@@ -1578,6 +1732,7 @@
       }
       if (prefixes.includes("STATS")) {
         APP_STATE.statsQueryCache = {};
+        APP_STATE.statsNeedsRefresh = true;
         try { localStorage.removeItem(STATS_CACHE_STORAGE_KEY); } catch (_) {}
       }
       if (prefixes.includes("ATT")) {
@@ -5052,6 +5207,7 @@ function renderAttendanceStudentList() {
         delete APP_STATE.attendanceSheetCache[cacheKey];
         writeJsonCacheBucket(ATT_SHEET_CACHE_STORAGE_KEY, APP_STATE.attendanceSheetCache, 30);
         invalidateReadCaches(["MONITOR", "STATS"]);
+        syncStatsAfterChange({ className, dateStr, silent: true });
 
         refreshAttendanceTimeGateUI();
         renderAttendanceStudentList();
@@ -5265,12 +5421,28 @@ function renderAttendanceStudentList() {
 
     async function processLeaveDecision(rowIndex, decision) {
       const u = APP_STATE.currentUser;
+      const cacheKey = `${u.role}_${u.name}`;
+      const cachedList = APP_STATE.pendingLeaveCache[cacheKey] || [];
+      const matchedItem = cachedList.find(it => Number(it.rowIndex) === Number(rowIndex)) || null;
+
       showLoader("Đang cập nhật trạng thái đơn...");
       try {
         const msg = await callGasApi("approveLeaveRequest", rowIndex, decision, u.name, u.authToken || "");
         invalidateReadCaches(["ATT", "LEAVE", "MONITOR", "STATS"]);
-        showToast((msg && msg.msg) || (typeof msg === "string" ? msg : "Đã cập nhật đơn!"), "success");
-        await loadPendingLeaves({ forceRefresh: true });
+        const baseMsg = (msg && msg.msg) || (typeof msg === "string" ? msg : "Đã cập nhật đơn!");
+        if (decision === "APPROVE" && matchedItem && matchedItem.date) {
+          showToast(`${baseMsg} Đã tự động cập nhật Sổ điểm danh ngày ${matchedItem.date}.`, "success");
+        } else {
+          showToast(baseMsg, "success");
+        }
+        await Promise.all([
+          loadPendingLeaves({ forceRefresh: true }),
+          syncStatsAfterChange({
+            className: matchedItem ? matchedItem.className : "",
+            dateStr: matchedItem ? matchedItem.date : "",
+            silent: true
+          })
+        ]);
       } catch (err) {
         showToast(err.message,"error");
       } finally {
@@ -5296,72 +5468,465 @@ function renderAttendanceStudentList() {
       document.getElementById("statsEndDate").value = todayIso;
     }
 
+    function switchStatsViewMode(mode) {
+      APP_STATE.statsViewMode = (mode === "SUMMARY") ? "SUMMARY" : "MATRIX";
+      const isMatrix = APP_STATE.statsViewMode === "MATRIX";
+      const btnM = document.getElementById("btnStatsModeMatrix");
+      const btnS = document.getElementById("btnStatsModeSummary");
+      const viewM = document.getElementById("statsMatrixView");
+      const viewS = document.getElementById("statsSummaryView");
+
+      if (btnM && btnS) {
+        btnM.className = isMatrix
+          ? "px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-navy-800 text-white shadow-sm"
+          : "px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900";
+        btnS.className = !isMatrix
+          ? "px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-navy-800 text-white shadow-sm"
+          : "px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900";
+      }
+      if (viewM) viewM.classList.toggle("hidden", !isMatrix);
+      if (viewS) viewS.classList.toggle("hidden", isMatrix);
+    }
+
+    function parseStatsDateParts(dateStr) {
+      const s = String(dateStr || "").trim();
+      if (!s) return null;
+      const datePart = s.split(" ")[0];
+      let d = 0, m = 0, y = 0;
+      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(datePart)) {
+        const parts = datePart.split("-").map(Number);
+        y = parts[0]; m = parts[1]; d = parts[2];
+      } else if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(datePart)) {
+        const parts = datePart.split("/").map(Number);
+        d = parts[0]; m = parts[1]; y = parts[2];
+      } else {
+        return null;
+      }
+      if (!d || !m || !y) return null;
+      return { day: d, month: m, year: y };
+    }
+
+    function classifyViolationRecord(violationStr) {
+      const text = normalizeSchoolLabels(String(violationStr || "")).trim();
+      const lower = text.toLowerCase();
+      if (lower.includes("vắng có phép") || lower.includes("vắng cp")) {
+        return { category: "VP", label: text };
+      }
+      if (lower.includes("vắng không phép") || lower.includes("vắng kp")) {
+        return { category: "VK", label: text };
+      }
+      if (lower.includes("đi trễ") || lower.includes("trễ")) {
+        return { category: "TRE", label: text };
+      }
+      if (lower.includes("bỏ tiết")) {
+        return { category: "BT", label: text };
+      }
+      if (lower.includes("mang đt") || lower.includes("đồng phục") || lower.includes("vi phạm")) {
+        return { category: "DP", label: text };
+      }
+      return { category: "OTHER", label: text };
+    }
+
+    function buildCellCodeAndStyle(dayRecords) {
+      if (!Array.isArray(dayRecords) || dayRecords.length === 0) {
+        return { code: "", cls: "" };
+      }
+      let hasSP = false, hasCP = false;
+      let hasSK = false, hasCK = false;
+      let hasTre = false, hasBT = false, hasDP = false;
+
+      dayRecords.forEach(rec => {
+        const sess = String(rec.session || "").toLowerCase();
+        const isSang = sess.includes("sáng");
+        const isChieu = sess.includes("chiều");
+        const cat = rec.category;
+
+        if (cat === "VP") {
+          if (isSang) hasSP = true;
+          else if (isChieu) hasCP = true;
+          else hasSP = true;
+        } else if (cat === "VK") {
+          if (isSang) hasSK = true;
+          else if (isChieu) hasCK = true;
+          else hasSK = true;
+        } else if (cat === "TRE") {
+          hasTre = true;
+        } else if (cat === "BT") {
+          hasBT = true;
+        } else if (cat === "DP") {
+          hasDP = true;
+        }
+      });
+
+      const tokens = [];
+      if (hasSP && hasCP) tokens.push("SPCP");
+      else {
+        if (hasSP) tokens.push("SP");
+        if (hasCP) tokens.push("CP");
+      }
+
+      if (hasSK && hasCK) tokens.push("SKCK");
+      else {
+        if (hasSK) tokens.push("SK");
+        if (hasCK) tokens.push("CK");
+      }
+
+      if (hasTre) tokens.push("T");
+      if (hasBT) tokens.push("BT");
+      if (hasDP) tokens.push("ĐP");
+
+      let textCls = "text-slate-800";
+      if (hasSK || hasCK) textCls = "text-rose-700";
+      else if (hasBT) textCls = "text-orange-700";
+      else if (hasDP) textCls = "text-purple-700";
+      else if (hasTre) textCls = "text-amber-700";
+      else if (hasSP || hasCP) textCls = "text-sky-800";
+
+      return { code: tokens.join(" "), cls: textCls };
+    }
+
+    function openStatsCellModal(studentName, dateLabel, recordsJson) {
+      try {
+        const records = JSON.parse(decodeURIComponent(recordsJson));
+        const titleEl = document.getElementById("statsCellModalTitle");
+        const subEl = document.getElementById("statsCellModalSubtitle");
+        const bodyEl = document.getElementById("statsCellModalBody");
+        if (titleEl) titleEl.textContent = studentName;
+        if (subEl) subEl.textContent = `Ngày ${dateLabel} • ${records.length} ghi nhận`;
+        if (bodyEl) {
+          bodyEl.innerHTML = records.map(r => `
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-800">${escapeHtml(r.session || "Chung")} • ${escapeHtml(r.subject || "Chung")}</div>
+                <div class="text-slate-600 mt-0.5">${escapeHtml(r.label)}</div>
+              </div>
+            </div>
+          `).join("");
+        }
+        document.getElementById("statsCellDetailModal").classList.remove("hidden");
+      } catch (_) {}
+    }
+
+    function closeStatsCellModal() {
+      const modal = document.getElementById("statsCellDetailModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
     function initStatsPanel() {
       const u = APP_STATE.currentUser;
       const clsWrap = document.getElementById("statsClassFilterWrapper");
       const clsSelect = document.getElementById("statsClassSelect");
       const allClasses = (APP_STATE.initData && APP_STATE.initData.classes) || [];
 
-      if (u.type ==="STUDENT") {
+      if (u.type === "STUDENT") {
         clsWrap.classList.add("hidden");
-        document.getElementById("statsPanelTitle").textContent =`Lịch Sử Chuyên Cần Cá Nhân — ${u.name}`;
-        document.getElementById("statsPanelSubtitle").textContent =`Lớp ${u.className} • Mã HS: ${u.maHS ||"--"}`;
-      } else if (u.type ==="GVCN") {
+        document.getElementById("statsPanelTitle").textContent = `Sổ Điểm Danh & Thống Kê Cá Nhân — ${u.name}`;
+        document.getElementById("statsPanelSubtitle").textContent = `Lớp ${u.className} • Mã HS: ${u.maHS || "--"}`;
+      } else if (u.type === "GVCN") {
         clsWrap.classList.remove("hidden");
         const assigned = u.assignedClasses || [];
         clsSelect.innerHTML = assigned.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-        document.getElementById("statsPanelTitle").textContent =`Thống Kê Chuyên Cần Lớp Chủ Nhiệm`;
-        document.getElementById("statsPanelSubtitle").textContent =`Phạm vi lớp phụ trách: ${u.assignedClass ||"--"}`;
+        document.getElementById("statsPanelTitle").textContent = `Sổ Điểm Danh & Thống Kê Lớp Chủ Nhiệm`;
+        document.getElementById("statsPanelSubtitle").textContent = `Phạm vi lớp phụ trách: ${u.assignedClass || "--"}`;
       } else {
         clsWrap.classList.remove("hidden");
         clsSelect.innerHTML = allClasses.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-        document.getElementById("statsPanelTitle").textContent ="Thống Kê Vi Phạm & Vắng Theo Lớp • Toàn Trường";
-        document.getElementById("statsPanelSubtitle").textContent ="Chọn lớp và khoảng ngày cần trích xuất báo cáo";
+        document.getElementById("statsPanelTitle").textContent = "Sổ Điểm Danh & Thống Kê Chuyên Cần • Toàn Trường";
+        document.getElementById("statsPanelSubtitle").textContent = "Chọn lớp và khoảng ngày cần trích xuất báo cáo";
       }
 
+      switchStatsViewMode(APP_STATE.statsViewMode || "MATRIX");
       runStatisticsQuery({ forceRefresh: true });
     }
 
-    function renderStatisticsRows(rows) {
-      const tbody = document.getElementById("statsTableBody");
-      if (!tbody) return;
-      APP_STATE.lastStatsRows = rows;
-      if (!Array.isArray(rows) || rows.length === 0) {
-        tbody.innerHTML ='<tr><td colspan="6"class="py-8 text-center text-slate-400">Không có dữ liệu vắng/vi phạm trong khoảng thời gian này.</td></tr>';
-        return;
+    function renderStatisticsRows(rows, classStudents = []) {
+      const safeRows = Array.isArray(rows) ? rows : [];
+      APP_STATE.lastStatsRows = safeRows;
+      APP_STATE.lastStatsStudents = Array.isArray(classStudents) ? classStudents : [];
+
+      const u = APP_STATE.currentUser || {};
+      const cls = u.type === "STUDENT" ? (u.className || "") : (document.getElementById("statsClassSelect")?.value || "");
+      const startIso = document.getElementById("statsStartDate")?.value || "";
+      const endIso = document.getElementById("statsEndDate")?.value || "";
+      const refParts = parseStatsDateParts(endIso || startIso) || (() => {
+        const p = getVietnamDateParts(new Date());
+        return { day: Number(p.dd), month: Number(p.mm), year: Number(p.yyyy) };
+      })();
+      const targetYear = refParts.year;
+      const targetMonth = refParts.month;
+      const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+      const vnToday = getVietnamDateParts(new Date());
+      const todayD = Number(vnToday.dd), todayM = Number(vnToday.mm), todayY = Number(vnToday.yyyy);
+
+      // Cập nhật thanh tiêu đề Sổ Điểm Danh
+      const metaTitle = document.getElementById("sddMetaTitle");
+      const metaClass = document.getElementById("sddMetaClass");
+      const metaGvcn = document.getElementById("sddMetaGvcn");
+      const metaRole = document.getElementById("sddMetaRole");
+      if (metaTitle) metaTitle.textContent = `SỔ ĐIỂM DANH - Tháng ${String(targetMonth).padStart(2, "0")} - Năm ${targetYear}`;
+      if (metaClass) metaClass.textContent = cls || "--";
+      if (metaGvcn) {
+        let gvcnText = "--";
+        if (u.type === "GVCN" && u.name) gvcnText = u.name;
+        else if (APP_STATE.initData && APP_STATE.initData.classGvcnMap && APP_STATE.initData.classGvcnMap[cls]) {
+          gvcnText = APP_STATE.initData.classGvcnMap[cls];
+        }
+        metaGvcn.textContent = gvcnText;
+      }
+      if (metaRole) metaRole.textContent = u.role || u.type || "--";
+
+      // Chuẩn hóa danh sách học sinh
+      const roster = [];
+      const seenKeys = new Map();
+      const addStudentToRoster = (maHS, name, dob) => {
+        const cleanName = String(name || "").trim();
+        const cleanId = String(maHS || "").trim();
+        const normName = cleanName.toLowerCase();
+        const key = cleanId ? `ID:${cleanId}` : `NM:${normName}`;
+        if (!cleanName && !cleanId) return null;
+        if (seenKeys.has(key)) return seenKeys.get(key);
+        if (normName && seenKeys.has(`NM:${normName}`)) return seenKeys.get(`NM:${normName}`);
+
+        const entry = {
+          maHS: cleanId || "--",
+          name: cleanName || cleanId,
+          dob: dob || "--",
+          vp: 0,
+          vk: 0,
+          tre: 0,
+          bt: 0,
+          dp: 0,
+          total: 0,
+          details: [],
+          dayMap: {}
+        };
+        roster.push(entry);
+        if (cleanId) seenKeys.set(`ID:${cleanId}`, entry);
+        if (normName) seenKeys.set(`NM:${normName}`, entry);
+        return entry;
+      };
+
+      if (u.type === "STUDENT") {
+        addStudentToRoster(u.maHS || "", u.name || "", u.dob || "--");
+      } else {
+        (APP_STATE.lastStatsStudents || []).forEach(st => {
+          addStudentToRoster(st.maHS || "", st.name || "", st.dob || st.ngaySinh || "--");
+        });
       }
 
-      tbody.innerHTML = rows.map(r => `
-        <tr class="hover:bg-slate-50">
-          <td class="py-2.5 px-3 font-mono text-xs">${escapeHtml(r.date)}</td>
-          <td class="py-2.5 px-3">${escapeHtml(r.session)}</td>
-          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(r.subject ||"Chung")}</td>
-          <td class="py-2.5 px-3 font-mono font-bold text-navy-900">${escapeHtml(r.className ||"")}</td>
-          <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(r.studentName || r.name ||"")}</td>
-          <td class="py-2.5 px-3">
-            <span class="inline-block px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-xs">
-              ${escapeHtml(normalizeSchoolLabels(r.violation))}
-            </span>
-          </td>
-        </tr>
-      `).join("");
+      // Gom dữ liệu vi phạm / điểm danh vào roster
+      let sumVP = 0, sumVK = 0, sumTre = 0, sumBT = 0, sumDP = 0;
+      safeRows.forEach(r => {
+        const stName = r.studentName || r.name || "";
+        const stId = r.maHS || "";
+        let entry = null;
+        if (stId && seenKeys.has(`ID:${String(stId).trim()}`)) {
+          entry = seenKeys.get(`ID:${String(stId).trim()}`);
+        } else if (stName && seenKeys.has(`NM:${String(stName).trim().toLowerCase()}`)) {
+          entry = seenKeys.get(`NM:${String(stName).trim().toLowerCase()}`);
+        } else {
+          entry = addStudentToRoster(stId, stName, "--");
+        }
+        if (!entry) return;
+
+        const clsInfo = classifyViolationRecord(r.violation);
+        if (clsInfo.category === "VP") { entry.vp++; sumVP++; }
+        else if (clsInfo.category === "VK") { entry.vk++; sumVK++; }
+        else if (clsInfo.category === "TRE") { entry.tre++; sumTre++; }
+        else if (clsInfo.category === "BT") { entry.bt++; sumBT++; }
+        else if (clsInfo.category === "DP") { entry.dp++; sumDP++; }
+        entry.total++;
+        entry.details.push({
+          date: r.date || "",
+          session: r.session || "",
+          subject: r.subject || "Chung",
+          label: clsInfo.label,
+          category: clsInfo.category
+        });
+
+        const dp = parseStatsDateParts(r.date);
+        if (dp && dp.year === targetYear && dp.month === targetMonth) {
+          if (!entry.dayMap[dp.day]) entry.dayMap[dp.day] = [];
+          entry.dayMap[dp.day].push({
+            date: r.date || "",
+            session: r.session || "",
+            subject: r.subject || "Chung",
+            label: clsInfo.label,
+            category: clsInfo.category
+          });
+        }
+      });
+
+      // Cập nhật KPI Strip
+      const setKpi = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+      setKpi("kpiTotalVP", sumVP);
+      setKpi("kpiTotalVK", sumVK);
+      setKpi("kpiTotalTre", sumTre);
+      setKpi("kpiTotalBT", sumBT);
+      setKpi("kpiTotalDP", sumDP);
+
+      // 1. RENDER SỔ ĐIỂM DANH THÁNG (MA TRẬN)
+      const thead = document.getElementById("statsMatrixHead");
+      const tbodyM = document.getElementById("statsMatrixBody");
+      if (thead && tbodyM) {
+        const weekdayLabels = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+        const dayMetaList = [];
+        for (let d = 1; d <= daysInMonth; d++) {
+          const jsDate = new Date(targetYear, targetMonth - 1, d);
+          const dow = jsDate.getDay();
+          const isToday = (d === todayD && targetMonth === todayM && targetYear === todayY);
+          let colCls = "";
+          if (isToday) colCls = "sdd-col-today";
+          else if (dow === 6) colCls = "sdd-col-sat";
+          else if (dow === 0) colCls = "sdd-col-sun";
+          dayMetaList.push({ day: d, dowLabel: weekdayLabels[dow], colCls });
+        }
+
+        thead.innerHTML = `
+          <tr>
+            <th rowspan="2" class="sdd-sticky-col-1">STT</th>
+            <th rowspan="2" class="sdd-sticky-col-2">Mã học sinh</th>
+            <th rowspan="2" class="sdd-sticky-col-3">Họ và tên</th>
+            <th rowspan="2" class="min-w-[84px]">Ngày sinh</th>
+            ${dayMetaList.map(dm => `<th class="${dm.colCls}">${dm.day}</th>`).join("")}
+          </tr>
+          <tr class="sdd-row-2">
+            ${dayMetaList.map(dm => `<th class="text-[10px] font-semibold text-slate-600 ${dm.colCls}">${dm.dowLabel}</th>`).join("")}
+          </tr>
+        `;
+
+        if (roster.length === 0) {
+          tbodyM.innerHTML = `<tr><td colspan="${4 + daysInMonth}" class="py-8 text-center text-slate-400">Chưa có danh sách học sinh hoặc dữ liệu điểm danh.</td></tr>`;
+        } else {
+          tbodyM.innerHTML = roster.map((st, idx) => {
+            const dayCells = dayMetaList.map(dm => {
+              const recs = st.dayMap[dm.day] || [];
+              const { code, cls: codeCls } = buildCellCodeAndStyle(recs);
+              if (recs.length === 0) {
+                return `<td class="sdd-day-cell ${dm.colCls}"></td>`;
+              }
+              const tooltip = recs.map(x => `${x.session || "Chung"}: ${x.label}`).join(" | ");
+              const dateStr = `${String(dm.day).padStart(2, "0")}/${String(targetMonth).padStart(2, "0")}/${targetYear}`;
+              const payload = encodeURIComponent(JSON.stringify(recs));
+              return `<td class="sdd-day-cell sdd-cell-noted ${dm.colCls} ${codeCls}" title="${escapeAttr(tooltip)}" onclick="openStatsCellModal('${escapeAttr(st.name)}','${escapeAttr(dateStr)}','${payload}')">${escapeHtml(code)}</td>`;
+            }).join("");
+
+            return `
+              <tr>
+                <td class="sdd-sticky-col-1 font-mono text-slate-500">${idx + 1}</td>
+                <td class="sdd-sticky-col-2 font-mono text-slate-700">${escapeHtml(st.maHS)}</td>
+                <td class="sdd-sticky-col-3 font-semibold text-slate-900">${escapeHtml(st.name)}</td>
+                <td class="text-center font-mono text-slate-600">${escapeHtml(st.dob)}</td>
+                ${dayCells}
+              </tr>
+            `;
+          }).join("");
+        }
+      }
+
+      // 2. RENDER BẢNG THỐNG KÊ TỔNG HỢP (VP, VK, Đi trễ, Bỏ tiết, ĐP/ĐT)
+      const tbodyS = document.getElementById("statsSummaryBody");
+      const tfootS = document.getElementById("statsSummaryFoot");
+      if (tbodyS) {
+        if (roster.length === 0) {
+          tbodyS.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-slate-400">Không có dữ liệu thống kê trong khoảng thời gian này.</td></tr>';
+          if (tfootS) tfootS.innerHTML = "";
+        } else {
+          const badge = (count, cls) => count > 0
+            ? `<span class="inline-flex items-center justify-center min-w-[26px] px-1.5 py-0.5 rounded-md font-bold text-xs ${cls}">${count}</span>`
+            : `<span class="text-slate-300 font-mono">0</span>`;
+
+          tbodyS.innerHTML = roster.map((st, idx) => {
+            const detailText = st.details.length === 0
+              ? '<span class="text-[11px] text-emerald-700 font-semibold">Chuyên cần đầy đủ</span>'
+              : st.details.slice(0, 4).map(d => `<span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px]">${escapeHtml(d.date)} (${escapeHtml(d.session || "Chung")}): ${escapeHtml(d.label)}</span>`).join("") +
+                (st.details.length > 4 ? `<span class="text-[11px] font-bold text-navy-800">+${st.details.length - 4} lượt khác</span>` : "");
+
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2 px-3 text-center font-mono text-xs text-slate-500">${idx + 1}</td>
+                <td class="py-2 px-3 text-center font-mono text-xs text-slate-700">${escapeHtml(st.maHS)}</td>
+                <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(st.name)}</td>
+                <td class="py-2 px-3 text-center">${badge(st.vp, "bg-sky-50 text-sky-800 border border-sky-200")}</td>
+                <td class="py-2 px-3 text-center">${badge(st.vk, "bg-rose-50 text-rose-800 border border-rose-200")}</td>
+                <td class="py-2 px-3 text-center">${badge(st.tre, "bg-amber-50 text-amber-800 border border-amber-200")}</td>
+                <td class="py-2 px-3 text-center">${badge(st.bt, "bg-orange-50 text-orange-800 border border-orange-200")}</td>
+                <td class="py-2 px-3 text-center">${badge(st.dp, "bg-purple-50 text-purple-800 border border-purple-200")}</td>
+                <td class="py-2 px-3 text-center font-extrabold text-navy-900">${st.total}</td>
+                <td class="py-2 px-3">${detailText}</td>
+              </tr>
+            `;
+          }).join("");
+
+          if (tfootS) {
+            const grandTotal = sumVP + sumVK + sumTre + sumBT + sumDP;
+            tfootS.innerHTML = `
+              <tr>
+                <td colspan="3" class="py-2.5 px-3 text-right uppercase">Tổng cộng (${roster.length} học sinh):</td>
+                <td class="py-2.5 px-3 text-center text-sky-800">${sumVP}</td>
+                <td class="py-2.5 px-3 text-center text-rose-800">${sumVK}</td>
+                <td class="py-2.5 px-3 text-center text-amber-800">${sumTre}</td>
+                <td class="py-2.5 px-3 text-center text-orange-800">${sumBT}</td>
+                <td class="py-2.5 px-3 text-center text-purple-800">${sumDP}</td>
+                <td class="py-2.5 px-3 text-center text-navy-900">${grandTotal}</td>
+                <td class="py-2.5 px-3 text-slate-500 font-medium">Khoảng thời gian đã tra cứu</td>
+              </tr>
+            `;
+          }
+        }
+      }
+      APP_STATE.lastStatsRoster = roster;
+    }
+
+    async function syncStatsAfterChange(opts = {}) {
+      const u = APP_STATE.currentUser;
+      if (!u) return;
+      const { className = "", dateStr = "", silent = true } = opts || {};
+      const startEl = document.getElementById("statsStartDate");
+      const endEl = document.getElementById("statsEndDate");
+      const clsSelect = document.getElementById("statsClassSelect");
+
+      if (className && clsSelect && u.type !== "STUDENT") {
+        const hasOpt = Array.from(clsSelect.options || []).some(o => o.value === className);
+        if (hasOpt) clsSelect.value = className;
+      }
+
+      if (dateStr && startEl && endEl) {
+        const dp = parseStatsDateParts(dateStr);
+        if (dp) {
+          const iso = `${dp.year}-${String(dp.month).padStart(2, "0")}-${String(dp.day).padStart(2, "0")}`;
+          if (!startEl.value || iso < startEl.value) {
+            startEl.value = `${dp.year}-${String(dp.month).padStart(2, "0")}-01`;
+          }
+          if (!endEl.value || iso > endEl.value) {
+            endEl.value = iso;
+          }
+        }
+      }
+
+      if ((clsSelect && clsSelect.value) || u.type === "STUDENT") {
+        await runStatisticsQuery({ forceRefresh: true, background: silent });
+      }
     }
 
     async function runStatisticsQuery(options = {}) {
       const u = APP_STATE.currentUser;
       if (!u) return;
       const forceRefresh = Boolean(options && options.forceRefresh);
+      const background = Boolean(options && options.background);
       const start = document.getElementById("statsStartDate").value;
       const end = document.getElementById("statsEndDate").value;
       if (start && end && start > end) {
         showToast("Ngày bắt đầu không được lớn hơn ngày kết thúc!", "warning");
         return;
       }
-      const tbody = document.getElementById("statsTableBody");
+      const tbodyM = document.getElementById("statsMatrixBody");
+      const tbodyS = document.getElementById("statsSummaryBody");
       const cls = u.type === "STUDENT" ? u.className : document.getElementById("statsClassSelect").value;
 
       if (u.type !== "STUDENT" && !cls) {
-        tbody.innerHTML ='<tr><td colspan="6"class="py-6 text-center text-rose-500">Chưa có lớp được chọn.</td></tr>';
+        if (tbodyM) tbodyM.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-rose-500">Chưa có lớp được chọn.</td></tr>';
+        if (tbodyS) tbodyS.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-rose-500">Chưa có lớp được chọn.</td></tr>';
         return;
       }
 
@@ -5369,66 +5934,115 @@ function renderAttendanceStudentList() {
         ? `ST_${u.maHS || u.name}_${start}_${end}`
         : `CLS_${cls}_${start}_${end}`;
       const cachedRows = !forceRefresh ? APP_STATE.statsQueryCache[cacheKey] : null;
+      const cachedStudents = u.type === "STUDENT" ? [] : (APP_STATE.studentListCache[cls] || null);
       const reqSeq = ++APP_STATE.statsLoadSeq;
 
-      if (Array.isArray(cachedRows)) {
-        renderStatisticsRows(cachedRows);
-      } else {
-        tbody.innerHTML ='<tr><td colspan="6"class="py-8 text-center text-xs text-slate-400"><span class="inline-flex items-center gap-2"><span class="inline-block w-3.5 h-3.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></span>Đang tổng hợp dữ liệu thống kê...</span></td></tr>';
+      if (Array.isArray(cachedRows) && (u.type === "STUDENT" || Array.isArray(cachedStudents))) {
+        renderStatisticsRows(cachedRows, cachedStudents || []);
+      } else if (!background) {
+        const loadingHtml = '<tr><td colspan="10" class="py-8 text-center text-xs text-slate-400"><span class="inline-flex items-center gap-2"><span class="inline-block w-3.5 h-3.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></span>Đang tổng hợp sổ điểm danh & thống kê...</span></td></tr>';
+        if (tbodyM) tbodyM.innerHTML = loadingHtml;
+        if (tbodyS) tbodyS.innerHTML = loadingHtml;
       }
 
-      setButtonBusyState("btnRunStatsQuery", true, "Đang tra cứu...");
+      if (!background) {
+        setButtonBusyState("btnRunStatsQuery", true, "Đang tra cứu...");
+      }
       try {
         let rows = [];
-        if (u.type ==="STUDENT") {
+        let students = cachedStudents || [];
+        if (u.type === "STUDENT") {
           const hist = await callGasApi("getStudentHistory", u.maHS, u.name, start, end);
-          rows = (hist || []).map(h =>({
+          rows = (hist || []).map(h => ({
             date: h.date,
             session: h.session,
-            subject: h.subject ||"Chung",
+            subject: h.subject || "Chung",
             className: h.className || u.className,
             studentName: u.name,
+            maHS: u.maHS || "",
             violation: h.violation
           }));
         } else {
-          const rep = await callGasApi("getClassAbsenceReport", cls, start, end, u.name, u.role);
-          rows = rep || [];
+          const tasks = [callGasApi("getClassAbsenceReport", cls, start, end, u.name, u.role)];
+          const needStudents = !Array.isArray(APP_STATE.studentListCache[cls]) || APP_STATE.studentListCache[cls].length === 0;
+          if (needStudents) {
+            tasks.push(callGasApi("getClassDataRawStudents", cls));
+          }
+          const results = await Promise.all(tasks);
+          rows = results[0] || [];
+          if (needStudents && results[1] && Array.isArray(results[1].students)) {
+            students = results[1].students;
+            APP_STATE.studentListCache[cls] = students;
+            persistStudentListCache();
+          } else {
+            students = APP_STATE.studentListCache[cls] || [];
+          }
         }
 
         APP_STATE.statsQueryCache[cacheKey] = rows;
+        APP_STATE.statsNeedsRefresh = false;
+        const pNow = getVietnamDateParts(new Date());
+        APP_STATE.lastStatsSyncTime = `${pNow.hh}:${pNow.mi}:${pNow.ss}`;
+        const syncEl = document.getElementById("sddSyncStatus");
+        if (syncEl) syncEl.textContent = `Đã đồng bộ lúc ${APP_STATE.lastStatsSyncTime}`;
         writeJsonCacheBucket(STATS_CACHE_STORAGE_KEY, APP_STATE.statsQueryCache, 24);
         if (reqSeq === APP_STATE.statsLoadSeq) {
-          renderStatisticsRows(rows);
+          renderStatisticsRows(rows, students);
         }
       } catch (err) {
-        if (reqSeq === APP_STATE.statsLoadSeq && !Array.isArray(cachedRows)) {
-          showToast(err.message,"error");
+        if (!background && reqSeq === APP_STATE.statsLoadSeq && !Array.isArray(cachedRows)) {
+          showToast(err.message, "error");
         }
       } finally {
-        if (reqSeq === APP_STATE.statsLoadSeq) {
+        if (!background && reqSeq === APP_STATE.statsLoadSeq) {
           setButtonBusyState("btnRunStatsQuery", false, "", "Tra cứu");
         }
       }
     }
 
     function exportStatsToCsv() {
-      const rows = APP_STATE.lastStatsRows || [];
-      if (rows.length === 0) {
-        showToast("Chưa có dữ liệu thống kê để xuất!","warning");
+      const roster = APP_STATE.lastStatsRoster || [];
+      if (roster.length === 0) {
+        showToast("Chưa có dữ liệu thống kê để xuất!", "warning");
         return;
       }
-      const headers = ["Ngày","Ca học","Môn học","Lớp","Học sinh","Nội dung ghi nhận"];
-      let csv ="\uFEFF"+ headers.join(",") +"\n";
-      rows.forEach(r =>{
-        const line = [r.date, r.session, r.subject ||"Chung", r.className, r.studentName || r.name, normalizeSchoolLabels(r.violation)]
-          .map(v => `"${String(v ||"").replace(/"/g,'""')}"`).join(",");
-        csv += line +"\n";
-      });
-      const blob = new Blob([csv], { type:"text/csv;charset=utf-8;"});
+      const startIso = document.getElementById("statsStartDate")?.value || "";
+      const endIso = document.getElementById("statsEndDate")?.value || "";
+      const refParts = parseStatsDateParts(endIso || startIso) || (() => {
+        const p = getVietnamDateParts(new Date());
+        return { day: Number(p.dd), month: Number(p.mm), year: Number(p.yyyy) };
+      })();
+      const daysInMonth = new Date(refParts.year, refParts.month, 0).getDate();
+
+      let csv = "\uFEFF";
+      if (APP_STATE.statsViewMode === "MATRIX") {
+        const headers = ["STT", "Mã học sinh", "Họ và tên", "Ngày sinh"];
+        for (let d = 1; d <= daysInMonth; d++) headers.push(String(d));
+        csv += headers.join(",") + "\n";
+        roster.forEach((st, idx) => {
+          const line = [idx + 1, st.maHS, st.name, st.dob];
+          for (let d = 1; d <= daysInMonth; d++) {
+            const { code } = buildCellCodeAndStyle(st.dayMap[d] || []);
+            line.push(code);
+          }
+          csv += line.map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(",") + "\n";
+        });
+      } else {
+        const headers = ["STT", "Mã học sinh", "Họ và tên", "VP (lần)", "VK (lần)", "Đi trễ (lần)", "Bỏ tiết (lần)", "ĐP / ĐT (lần)", "Tổng lượt", "Chi tiết ghi nhận"];
+        csv += headers.join(",") + "\n";
+        roster.forEach((st, idx) => {
+          const detailStr = st.details.map(d => `${d.date} (${d.session || "Chung"}): ${d.label}`).join("; ");
+          const line = [idx + 1, st.maHS, st.name, st.vp, st.vk, st.tre, st.bt, st.dp, st.total, detailStr];
+          csv += line.map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(",") + "\n";
+        });
+      }
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download =`ThongKe_ChuyenCan_${localIsoDate(new Date())}.csv`;
+      const prefix = APP_STATE.statsViewMode === "MATRIX" ? "SoDiemDanh" : "ThongKeTongHop";
+      a.download = `${prefix}_${localIsoDate(new Date())}.csv`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
@@ -5756,6 +6370,7 @@ function renderAttendanceStudentList() {
         persistStudentListCache();
         APP_STATE.loginClassStudents = [];
         invalidateReadCaches(["MONITOR", "LEAVE", "STATS", "ATT"]);
+        syncStatsAfterChange({ silent: true });
         await loadInitialAppData({ silent: true });
         renderAdminStaffTable();
       } catch (err) {
